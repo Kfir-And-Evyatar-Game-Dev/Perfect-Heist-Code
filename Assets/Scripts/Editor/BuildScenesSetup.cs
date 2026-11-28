@@ -4,13 +4,15 @@ using UnityEngine;
 
 /// <summary>
 /// Editor-only: keeps the Build Profiles scene list in the right order
-/// (MainMenu first) whenever the project opens or scripts recompile.
+/// (the Opening story first, then MainMenu) whenever the project opens or scripts recompile.
+/// A new scene must be added here, or it is dropped from the build.
 /// </summary>
 [InitializeOnLoad]
 static class BuildScenesSetup
 {
     static readonly string[] Scenes =
     {
+        "Assets/Scenes/Opening.unity",
         "Assets/Scenes/MainMenu.unity",
         "Assets/Scenes/TeamSelect.unity",
         "Assets/Scenes/Tutorial.unity",
