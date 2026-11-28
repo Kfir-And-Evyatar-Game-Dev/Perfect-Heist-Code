@@ -41,6 +41,7 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
+    public const string OpeningScene = "Opening";
     public const string MainMenuScene = "MainMenu";
     public const string TeamSelectScene = "TeamSelect";
     public const string WinScene = "Win";
@@ -58,6 +59,28 @@ public class GameManager : MonoBehaviour
     {
         get => PlayerPrefs.GetInt("TutorialCompleted", 0) == 1;
         private set { PlayerPrefs.SetInt("TutorialCompleted", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    /// <summary>True once the opening story was watched (or skipped); saved on the device.</summary>
+    public bool OpeningSeen
+    {
+        get => PlayerPrefs.GetInt("OpeningSeen", 0) == 1;
+        private set { PlayerPrefs.SetInt("OpeningSeen", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    /// <summary>Set by the "Story" button, so the opening plays even though it was seen.</summary>
+    public bool ReplayOpening { get; set; }
+
+    public void PlayOpening()
+    {
+        ReplayOpening = true;
+        SceneManager.LoadScene(OpeningScene);
+    }
+
+    public void FinishOpening()
+    {
+        OpeningSeen = true;
+        SceneManager.LoadScene(MainMenuScene);
     }
 
     /// <summary>Returns the one GameManager, creating it if this is the first scene to need it.</summary>

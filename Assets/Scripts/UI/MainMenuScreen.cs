@@ -41,6 +41,10 @@ public class MainMenuScreen : MonoBehaviour
             BuildCard(row, level, diamond, gm);
         }
 
+        // Plays the opening story again.
+        Button story = UIKit.NewButton(canvas, "Story", gm.PlayOpening, UIKit.ButtonColor, 30);
+        UIKit.Place((RectTransform)story.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30, -30), new Vector2(180, 70));
+
         Text credit = UIKit.NewText(canvas, "Kfir Nizri & Evyatar Aharon", 28, TextAnchor.MiddleCenter, UIKit.Muted);
         UIKit.Place(credit.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 30), new Vector2(1200, 40));
 

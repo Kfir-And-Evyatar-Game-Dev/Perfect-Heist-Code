@@ -21,6 +21,10 @@ public static class ScreenBootstrap
 
         switch (scene.name)
         {
+            case GameManager.OpeningScene:
+                if (Object.FindAnyObjectByType<OpeningScreen>() == null)
+                    new GameObject("Opening Screen").AddComponent<OpeningScreen>();
+                break;
             case GameManager.MainMenuScene:
                 if (Object.FindAnyObjectByType<MainMenuScreen>() == null)
                     new GameObject("Main Menu Screen").AddComponent<MainMenuScreen>();
