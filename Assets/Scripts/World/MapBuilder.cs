@@ -48,6 +48,16 @@ public class MapBuilder : MonoBehaviour
     public Sprite WallLineSprite => wallLineSprite;
     [SerializeField] Color wallColor = new Color(0.22f, 0.25f, 0.32f);
 
+    [Header("Floor tiles (in Play only)")]
+    [Tooltip("Width of the grout line between floor tiles, as a part of one cell. 0 = plain floor.")]
+    [SerializeField, Range(0f, 0.3f)] float groutWidth = 0.06f;
+
+    [Tooltip("Grout colour, multiplied by the room colour (white = invisible, darker = stronger lines).")]
+    [SerializeField] Color groutShade = new Color(0.8f, 0.8f, 0.8f);
+
+    const int TilePixels = 64;
+    Tile tiledFloor;
+
     const string WallVisualsName = "Wall Visuals";
 
     string cachedLayout;
@@ -208,6 +218,43 @@ public class MapBuilder : MonoBehaviour
         return maxDistance;
     }
 
+    /// <summary>
+    /// The floor tile to place. In Play it's a white square with a darker frame, so the
+    /// floor looks tiled; the room colour (SetFloorColor) tints both, and the frame stays
+    /// a darker shade of the room. Each tile draws half the line, its neighbour the other half.
+    /// In the editor the plain tile asset is used, so nothing temporary is saved in the scene.
+    /// </summary>
+    void Awake()
+    {
+        // Maps built in the editor (the tutorial) still hold the plain tile: swap it for the framed one.
+        if (floorTilemap != null && floorTile != null) floorTilemap.SwapTile(floorTile, FloorTile());
+    }
+
+    TileBase FloorTile()
+    {
+        if (!Application.isPlaying || groutWidth <= 0f) return floorTile;
+        if (tiledFloor != null) return tiledFloor;
+
+        int border = Mathf.Max(1, Mathf.RoundToInt(groutWidth * TilePixels / 2f));
+        var texture = new Texture2D(TilePixels, TilePixels) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Color[TilePixels * TilePixels];
+        for (int y = 0; y < TilePixels; y++)
+        {
+            for (int x = 0; x < TilePixels; x++)
+            {
+                bool edge = x < border || y < border || x >= TilePixels - border || y >= TilePixels - border;
+                pixels[y * TilePixels + x] = edge ? groutShade : Color.white;
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+
+        tiledFloor = ScriptableObject.CreateInstance<Tile>();
+        tiledFloor.sprite = Sprite.Create(texture, new Rect(0, 0, TilePixels, TilePixels), new Vector2(0.5f, 0.5f), TilePixels);
+        if (floorTile is Tile plain) tiledFloor.color = plain.color;
+        return tiledFloor;
+    }
+
     [ContextMenu("Build Map")]
     public void BuildMap()
     {
@@ -224,13 +271,14 @@ public class MapBuilder : MonoBehaviour
         floorTilemap.ClearAllTiles();
         wallsTilemap.ClearAllTiles();
 
+        TileBase floor = FloorTile();
         string[] rows = Rows;
         for (int y = 0; y < rows.Length; y++)
         {
             for (int x = 0; x < rows[y].Length; x++)
             {
                 Vector3Int cell = DocToCell(x, y);
-                floorTilemap.SetTile(cell, floorTile);
+                floorTilemap.SetTile(cell, floor);
                 if (rows[y][x] == '#')
                     wallsTilemap.SetTile(cell, wallTile);
             }

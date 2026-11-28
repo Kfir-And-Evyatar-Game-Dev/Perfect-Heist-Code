@@ -47,6 +47,9 @@ public class LevelSpawner : MonoBehaviour
         new CharacterData { displayName = "Sneak",  role = CharacterRole.Sneak },
     };
 
+    [Tooltip("Pixels per cell for crew members drawn from their menu portrait (the map sprites use 350).")]
+    [SerializeField, Min(1f)] float portraitPixelsPerCell = 350f;
+
     [Tooltip("Give the team the correct tutorial plan (the \"Show me\" solution). Press Space to run it.")]
     [SerializeField] bool useDemoPlan = true;
 
@@ -156,11 +159,23 @@ public class LevelSpawner : MonoBehaviour
                                  {
                                      role = role,
                                      displayName = CharacterCatalog.Get(role).name,
-                                     sprite = CharacterCatalog.Portrait(CharacterCatalog.Get(role)),
+                                     sprite = MapSized(CharacterCatalog.Portrait(CharacterCatalog.Get(role))),
                                  };
             crew.Add(data);
         }
         return crew;
+    }
+
+    /// <summary>
+    /// The menu portraits are imported large (100 pixels per unit) for the crew screen.
+    /// On the map a character must fit one cell, like the map sprites (350 pixels per unit),
+    /// so the same image is wrapped in a smaller sprite.
+    /// </summary>
+    Sprite MapSized(Sprite portrait)
+    {
+        if (portrait == null) return null;
+        Vector2 pivot = new Vector2(portrait.pivot.x / portrait.rect.width, portrait.pivot.y / portrait.rect.height);
+        return Sprite.Create(portrait.texture, portrait.rect, pivot, portraitPixelsPerCell);
     }
 
     /// <summary>

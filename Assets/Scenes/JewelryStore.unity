@@ -270,7 +270,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraFit
   map: {fileID: 1980524768}
-  margin: 0.5
+  margin: 0
   bottomSpace: 0
   topSpace: 0
 --- !u!1 &522875053

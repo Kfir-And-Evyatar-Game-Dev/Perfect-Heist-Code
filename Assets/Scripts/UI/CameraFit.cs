@@ -4,7 +4,9 @@ using UnityEngine;
 /// Keeps the whole map visible on any screen (phones, tablets, PC). The UI tells it
 /// what fraction of the screen is covered at the top and bottom (bars, the timeline
 /// window), and the camera zooms and moves so the map fits exactly in the space left.
-/// Changes are smoothed, so opening the timeline window slides the map up.
+/// On top of that it applies the player's own zoom and pan (CameraPanZoom), never
+/// letting the view leave the map. Changes are smoothed, so opening the timeline
+/// window slides the map up.
 /// </summary>
 [RequireComponent(typeof(Camera))]
 public class CameraFit : MonoBehaviour
@@ -12,16 +14,37 @@ public class CameraFit : MonoBehaviour
     [SerializeField] MapBuilder map;
 
     [Tooltip("Empty space around the map, in cells.")]
-    [SerializeField] float margin = 0.4f;
+    [SerializeField] float margin = 0f;
 
     [Tooltip("How fast the camera follows changes (higher = faster).")]
     [SerializeField] float smoothing = 10f;
 
+    [Tooltip("Colour around the map, where the map doesn't fill the screen. Same dark tone as the top bar.")]
+    [SerializeField] Color background = new Color(0.10f, 0.11f, 0.15f);
+
     float topFraction, bottomFraction;
     Camera cam;
+    CameraPanZoom panZoom;
     bool snapped;
 
-    void Awake() => cam = GetComponent<Camera>();
+    void Awake()
+    {
+        cam = GetComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = background;
+        EnsurePanZoom();
+    }
+
+    /// <summary>
+    /// Scenes made before zoom existed don't have it on the camera, so it's added here.
+    /// Also called from LateUpdate, because a script hot-reload during Play doesn't run Awake again.
+    /// </summary>
+    void EnsurePanZoom()
+    {
+        if (panZoom != null) return;
+        panZoom = GetComponent<CameraPanZoom>();
+        if (panZoom == null) panZoom = gameObject.AddComponent<CameraPanZoom>();
+    }
 
     /// <summary>Part of the screen height (0..1) hidden by UI at the top and at the bottom.</summary>
     public void SetCovered(float top, float bottom)
@@ -33,19 +56,24 @@ public class CameraFit : MonoBehaviour
     void LateUpdate()
     {
         if (map == null) return;
+        EnsurePanZoom();
 
         float free = Mathf.Max(0.2f, 1f - topFraction - bottomFraction);
         float width = map.Width + margin * 2f;
         float height = map.Height + margin * 2f;
 
         // Orthographic size = half the visible height. The map must fit the free strip
-        // in height, and the whole screen in width.
-        float size = Mathf.Max(height / (2f * free), width / (2f * cam.aspect));
+        // in height, and the whole screen in width. The player's zoom brings it closer.
+        float size = Mathf.Max(height / (2f * free), width / (2f * cam.aspect)) / panZoom.Zoom;
 
-        // Put the map's centre in the middle of the free strip.
+        // Keep the player's pan inside the map, given what's visible at this size.
+        var visible = new Vector2(2f * size * cam.aspect, 2f * size * free);
+        panZoom.KeepInside(new Vector2(width, height), visible);
+
+        // Put the map's centre in the middle of the free strip, then add the pan.
         float freeCenter = bottomFraction + free / 2f;          // 0 = bottom of screen, 1 = top
         float y = map.Height / 2f - (freeCenter - 0.5f) * 2f * size;
-        var target = new Vector3(map.Width / 2f, y, transform.position.z);
+        var target = new Vector3(map.Width / 2f + panZoom.Pan.x, y + panZoom.Pan.y, transform.position.z);
 
         if (!snapped)
         {

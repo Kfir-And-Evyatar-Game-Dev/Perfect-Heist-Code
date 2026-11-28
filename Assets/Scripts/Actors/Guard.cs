@@ -59,20 +59,23 @@ public class Guard : MonoBehaviour
 
         float period = Mathf.Max(0.1f, route.period);
         float phase = Mathf.Repeat(t, period);
+        // A guard without a storage stop "visits" its own end point, so the side trip has
+        // zero length. (Using route.storageCell here would send it to cell 0,0.)
+        Vector2 storage = route.visitStorage ? route.storageCell : pointB;
         float dwell = route.visitStorage ? Mathf.Clamp(route.storageDwell, 0f, period - 0.1f) : 0f;
         float mainDistance = Vector2.Distance(pointA, pointB);
-        float sideDistance = route.visitStorage ? Vector2.Distance(pointB, route.storageCell) : 0f;
+        float sideDistance = Vector2.Distance(pointB, storage);
         float half = (period - dwell) / 2f;
         float mainTime = half * mainDistance / Mathf.Max(0.01f, mainDistance + sideDistance);
 
         if (phase < mainTime)
             FollowLeg(pointA, pointB, phase, mainTime);
-        else if (phase < half && route.visitStorage)
-            FollowLeg(pointB, route.storageCell, phase - mainTime, half - mainTime);
+        else if (phase < half)
+            FollowLeg(pointB, storage, phase - mainTime, half - mainTime);
         else if (phase < half + dwell)
-            FollowLeg(pointB, route.storageCell, 1f, 1f);
-        else if (phase < period - mainTime && route.visitStorage)
-            FollowLeg(route.storageCell, pointB, phase - half - dwell, half - mainTime);
+            FollowLeg(pointB, storage, 1f, 1f);
+        else if (phase < period - mainTime)
+            FollowLeg(storage, pointB, phase - half - dwell, half - mainTime);
         else
             FollowLeg(pointB, pointA, phase - period + mainTime, mainTime);
 

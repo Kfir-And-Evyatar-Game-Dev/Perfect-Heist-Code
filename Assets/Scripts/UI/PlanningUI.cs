@@ -23,11 +23,14 @@ public class PlanningUI : MonoBehaviour
     // Layout, in pixels at the 1920x1080 reference resolution.
     const float topBarHeight = 100f;
     const float panelHeight = 330f;
+    const float timelineTopInset = 118f;   // room for the character name and the action buttons
+    const float timelineBottomInset = 40f; // room for the second marks
 
     [SerializeField, Min(0f)] float winScreenDelay = 1.2f;
 
     [Header("Timeline")]
     [SerializeField] float pixelsPerSecond = 40f;
+    [Tooltip("Height of one character's row. Rows get shorter when the team is too big to fit.")]
     [SerializeField] float rowHeight = 62f;
 
     /// <summary>The tutorial keeps RUN hidden until the plan is ready.</summary>
@@ -51,6 +54,8 @@ public class PlanningUI : MonoBehaviour
         actionButtons.TryGetValue(id, out Button b) ? (RectTransform)b.transform : null;
 
     PlanningMapPreview mapPreview;
+    CameraPanZoom panZoom;
+    Button fitButton;
     Text statusText, panelName, failReason;
     Image panelPortrait;
     GameObject panel, failWindow;
@@ -70,6 +75,7 @@ public class PlanningUI : MonoBehaviour
         if (map == null) map = spawner != null && spawner.Map != null ? spawner.Map : FindAnyObjectByType<MapBuilder>();
         if (clock == null) clock = spawner != null && spawner.Clock != null ? spawner.Clock : FindAnyObjectByType<RunClock>();
         if (cameraFit == null && Camera.main != null) cameraFit = Camera.main.GetComponent<CameraFit>();
+        if (Camera.main != null) panZoom = Camera.main.GetComponent<CameraPanZoom>();
 
         clock.TutorialMode = false; // failures show the "Attempt failed" window instead
         clock.PreviewTime = 0f;     // during planning everyone stands at their start position
@@ -281,6 +287,7 @@ public class PlanningUI : MonoBehaviour
         bool planning = clock.State == RunState.Planning;
 
         runButton.gameObject.SetActive(AllowRun);
+        if (fitButton != null) fitButton.gameObject.SetActive(panZoom != null && panZoom.IsZoomed);
         runButton.interactable = planning;
         foreach (Button b in actionButtons.Values) b.interactable = planning;
         if (actionButtons.TryGetValue("undo", out Button undo))
@@ -303,12 +310,29 @@ public class PlanningUI : MonoBehaviour
 
     // ------------------------------------------------------------------ timeline
 
+    /// <summary>
+    /// Height of one timeline row: the Inspector value, or less when the whole team
+    /// wouldn't fit in the timeline window (big teams in the later levels).
+    /// </summary>
+    float RowHeight
+    {
+        get
+        {
+            float space = panelHeight - timelineTopInset - timelineBottomInset;
+            int rows = Mathf.Max(1, spawner.Characters.Count);
+            return Mathf.Min(rowHeight, space / rows);
+        }
+    }
+
     void RefreshTimeline()
     {
         foreach (GameObject g in timelineItems) Destroy(g);
         timelineItems.Clear();
 
         List<Character> chars = spawner.Characters;
+        float rowHeight = RowHeight;
+        int nameSize = Mathf.Min(26, Mathf.RoundToInt(rowHeight * 0.6f));
+        int blockSize = Mathf.Min(22, Mathf.RoundToInt((rowHeight - 12f) * 0.75f));
         for (int i = 0; i < chars.Count; i++)
         {
             Character c = chars[i];
@@ -321,7 +345,7 @@ public class PlanningUI : MonoBehaviour
             srt.sizeDelta = new Vector2(0, rowHeight - 4); srt.anchoredPosition = new Vector2(0, -i * rowHeight);
             timelineItems.Add(stripe.gameObject);
 
-            Text name = UIKit.NewText(timelineArea, c.DisplayName, 26, TextAnchor.MiddleRight,
+            Text name = UIKit.NewText(timelineArea, c.DisplayName, nameSize, TextAnchor.MiddleRight,
                                       selected ? RoleColor(c.Role) : UIKit.Muted, FontStyle.Bold);
             UIKit.Place(name.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(-12, -i * rowHeight), new Vector2(160, rowHeight));
             timelineItems.Add(name.gameObject);
@@ -336,7 +360,7 @@ public class PlanningUI : MonoBehaviour
                 UIKit.Place(block.rectTransform, new Vector2(0, 1), new Vector2(0, 1),
                             new Vector2(cmd.StartTime * pixelsPerSecond, -i * rowHeight - 4), new Vector2(width - 2, rowHeight - 12));
                 string label = cmd is WaitCommand w ? $"Wait {w.Seconds:0}s" : cmd.Label;
-                UIKit.NewText(block.rectTransform, label, 22, TextAnchor.MiddleCenter, Color.white);
+                UIKit.NewText(block.rectTransform, label, blockSize, TextAnchor.MiddleCenter, Color.white);
                 timelineItems.Add(block.gameObject);
             }
         }
@@ -357,6 +381,7 @@ public class PlanningUI : MonoBehaviour
         int row = spawner.Characters.IndexOf(c);
         if (row < 0 || c.Plan.Count == 0) return UIKit.ScreenRect(timelineArea);
         Command cmd = c.Plan[c.Plan.Count - 1];
+        float rowHeight = RowHeight;
         var corners = new Vector3[4];
         timelineArea.GetWorldCorners(corners);
         float scale = timelineArea.lossyScale.x;
@@ -396,7 +421,9 @@ public class PlanningUI : MonoBehaviour
         // Taps that miss every panel land here and go to the map.
         Image catcher = UIKit.NewImage("Map Input", root, new Color(0, 0, 0, 0));
         UIKit.Stretch(catcher.rectTransform);
-        catcher.gameObject.AddComponent<MapTapCatcher>().ui = this;
+        var tapCatcher = catcher.gameObject.AddComponent<MapTapCatcher>();
+        tapCatcher.ui = this;
+        tapCatcher.panZoom = panZoom;
 
         // Top bar: status text, Home, RUN.
         Image top = UIKit.NewImage("Top Bar", root, UIKit.Panel);
@@ -409,7 +436,12 @@ public class PlanningUI : MonoBehaviour
         UIKit.Place((RectTransform)home.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(24, 0), new Vector2(200, 80));
 
         statusText = UIKit.NewText(trt, "", 34, TextAnchor.MiddleLeft, Color.white);
-        UIKit.Stretch(statusText.rectTransform, 250, 0, 330, 0);
+        UIKit.Stretch(statusText.rectTransform, 250, 0, 550, 0);
+
+        // Shown only while the player is zoomed in: back to the whole map.
+        fitButton = UIKit.NewButton(trt, "Fit map", () => panZoom.ResetView());
+        UIKit.Place((RectTransform)fitButton.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-324, 0), new Vector2(200, 80));
+        fitButton.gameObject.SetActive(false);
 
         runButton = UIKit.NewButton(trt, "RUN  >", Run, UIKit.Green, 40);
         UIKit.Place((RectTransform)runButton.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-24, 0), new Vector2(280, 90));
@@ -441,8 +473,8 @@ public class PlanningUI : MonoBehaviour
         area.gameObject.AddComponent<TimelineScrubber>().ui = this;
         timelineArea.anchorMin = new Vector2(0, 0); timelineArea.anchorMax = new Vector2(1, 1);
         timelineArea.pivot = new Vector2(0, 1);
-        timelineArea.offsetMin = new Vector2(200, 40);
-        timelineArea.offsetMax = new Vector2(-24, -118);
+        timelineArea.offsetMin = new Vector2(200, timelineBottomInset);
+        timelineArea.offsetMax = new Vector2(-24, -timelineTopInset);
 
         Image ph = UIKit.NewImage("Playhead", timelineArea, UIKit.Gold);
         ph.raycastTarget = false;
