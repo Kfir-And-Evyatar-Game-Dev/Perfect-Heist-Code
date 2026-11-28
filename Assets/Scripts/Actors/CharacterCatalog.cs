@@ -24,7 +24,7 @@ public static class CharacterCatalog
         },
         new CharacterInfo
         {
-            role = CharacterRole.Burglar, name = "Burglar", portrait = "Sneak",
+            role = CharacterRole.Burglar, name = "Burglar", portrait = "Burglar",
             tagline = "No lock stays shut for long.",
             abilities = new[] { "Opens locks and safes quickly.", "Carries heavy loot without slowing down." },
         },
@@ -36,13 +36,13 @@ public static class CharacterCatalog
         },
         new CharacterInfo
         {
-            role = CharacterRole.Impostor, name = "Impostor", portrait = "Guard",
-            tagline = "Always looks like they belong.",
+            role = CharacterRole.Impostor, name = "Impostor", portrait = "Impostor",
+            tagline = "Always looks like she belongs.",
             abilities = new[] { "Distracts a guard for 6 seconds.", "Walks freely in guest areas." },
         },
         new CharacterInfo
         {
-            role = CharacterRole.Technician, name = "Technician", portrait = "Hacker",
+            role = CharacterRole.Technician, name = "Technician", portrait = "Technician",
             tagline = "Fixes anything. Breaks anything.",
             abilities = new[] { "Disables laser barriers for 8 seconds.", "Opens service doors." },
         },

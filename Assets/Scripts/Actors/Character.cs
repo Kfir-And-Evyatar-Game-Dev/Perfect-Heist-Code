@@ -62,6 +62,9 @@ public class Character : MonoBehaviour
     Color color;
     Vector3 baseScale;
     float boardStart = -1f;
+    WalkAnimator walker;
+    Vector2 facing = new Vector2(0f, 1f); // document coordinates (y down): facing the player
+    Vector2 lastPos;
 
     void Awake()
     {
@@ -70,6 +73,22 @@ public class Character : MonoBehaviour
         col = GetComponent<Collider2D>();
         baseScale = transform.localScale;
         if (body == null) body = GetComponentInChildren<SpriteRenderer>();
+        walker = GetComponent<WalkAnimator>();
+        if (walker == null) walker = gameObject.AddComponent<WalkAnimator>();
+    }
+
+    /// <summary>
+    /// Turns the picture toward the way the character moved since the last frame, and
+    /// steps while it moves. Works the same in the run and when scrubbing the timeline.
+    /// </summary>
+    void LateUpdate()
+    {
+        if (walker == null || !walker.HasFrames || Boarded) return;
+        Vector2 moved = DocPos - lastPos;
+        lastPos = DocPos;
+        bool moving = moved.sqrMagnitude > 1e-6f;
+        if (moving) facing = moved;
+        walker.Show(facing, moving, Time.time);
     }
 
     public void Init(MapBuilder map, CharacterData data, Vector2Int startCell)
@@ -100,7 +119,10 @@ public class Character : MonoBehaviour
             body.color = color;
             body.sortingOrder = 5;
         }
+        CharacterInfo info = CharacterCatalog.Get(Role);
+        if (walker != null && info != null) walker.Setup(body, info.portrait);
         ResetState();
+        lastPos = DocPos;
     }
 
     /// <summary>Lays the commands out one after another on the timeline.</summary>

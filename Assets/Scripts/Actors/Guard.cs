@@ -1,7 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// A guard walking back and forth between two cells on a fixed schedule.
+/// A guard walking back and forth between two cells on a fixed schedule, optionally
+/// stopping at a storage cell on the way. At every change of direction it stops and
+/// turns around slowly, and its view cone turns with it.
 /// Sees characters inside a cone in front of it, but not through walls.
 /// </summary>
 public class Guard : MonoBehaviour
@@ -12,11 +15,17 @@ public class Guard : MonoBehaviour
     [Tooltip("Total width of the view cone, in degrees.")]
     [SerializeField] float viewAngle = 90f;
 
-    [Tooltip("Optional child object that is rotated to face the walking direction.")]
+    [Tooltip("Seconds the guard takes to turn around at the end of a walk. Taken out of the walking time, so the patrol period stays the same.")]
+    [SerializeField, Min(0f)] float turnSeconds = 1f;
+
+    [Tooltip("Optional child object that is rotated to face the walking direction (only for guards without walk frames).")]
     [SerializeField] Transform facingVisual;
 
     [Tooltip("Tick if the image shows the guard looking toward the bottom of the picture.")]
     [SerializeField] bool imageFacesDown = true;
+
+    [Tooltip("Name of the walk frames in Resources/Walk (see WalkAnimator).")]
+    [SerializeField] string spriteSet = "Guard";
 
     public Vector2 DocPos { get; private set; }
     /// <summary>Walking direction in document coordinates (y down).</summary>
@@ -25,6 +34,8 @@ public class Guard : MonoBehaviour
     MapBuilder map;
     Vector2Int pointA, pointB;
     GuardRoute route;
+    WalkAnimator walker;
+    bool walking;
 
     public Vector2Int PatrolStart => pointA;
     public Vector2Int PatrolEnd => pointB;
@@ -33,6 +44,17 @@ public class Guard : MonoBehaviour
     [Tooltip("Colour of the guard's field of view.")]
     [SerializeField] Color viewColor = new Color(0.2f, 0.45f, 1f, 0.3f);
 
+    /// <summary>One piece of the patrol: walk a leg, stand still, or turn on the spot.</summary>
+    struct Segment
+    {
+        public Vector2 from, to;          // positions (equal when standing or turning)
+        public Vector2 faceFrom, faceTo;  // facing at the start and the end
+        public float duration;
+        public bool walk;
+    }
+
+    readonly List<Segment> schedule = new List<Segment>();
+
     public void Init(MapBuilder map, Vector2Int start, GuardRoute route)
     {
         this.map = map;
@@ -40,10 +62,15 @@ public class Guard : MonoBehaviour
         pointB = route.patrolEnd;
         this.route = route;
         Facing = route.stationaryFacing.normalized;
+        BuildSchedule();
+
+        SpriteRenderer sr = GetComponentInChildren<SpriteRenderer>();
+        walker = GetComponent<WalkAnimator>();
+        if (walker == null) walker = gameObject.AddComponent<WalkAnimator>();
+        walker.Setup(sr, spriteSet);
         ShowAt(0f);
 
         // Blue field of view that follows the guard, turns with him and stops at walls.
-        SpriteRenderer sr = GetComponentInChildren<SpriteRenderer>();
         if (sr != null)
         {
             VisionCone cone = VisionCone.Create(name + " view", map, () => DocPos, () => Facing,
@@ -52,46 +79,99 @@ public class Guard : MonoBehaviour
         }
     }
 
-    /// <summary>Patrol position at run time t: A to B in the first half of the period, back in the second.</summary>
+    /// <summary>
+    /// Lays out one patrol loop: A -> B (-> storage, wait, -> B) -> A, with a turn on the
+    /// spot wherever the direction changes. Waiting and turning time come out of the
+    /// walking time, so one loop always takes route.period seconds.
+    /// </summary>
+    void BuildSchedule()
+    {
+        schedule.Clear();
+        var points = new List<Vector2> { pointA, pointB };
+        if (route.visitStorage)
+        {
+            points.Add(route.storageCell);
+            points.Add(pointB);
+        }
+        points.Add(pointA);
+
+        // Walking legs, skipping the ones with no length (e.g. a guard that stands still).
+        var legs = new List<(Vector2 from, Vector2 to)>();
+        for (int i = 0; i + 1 < points.Count; i++)
+            if (points[i] != points[i + 1]) legs.Add((points[i], points[i + 1]));
+
+        float period = Mathf.Max(0.1f, route.period);
+        if (legs.Count == 0) return; // stands still: see ShowAt
+
+        float dwell = route.visitStorage ? Mathf.Clamp(route.storageDwell, 0f, period - 0.1f) : 0f;
+        int turns = 0;
+        for (int i = 0; i < legs.Count; i++)
+            if (Vector2.Angle(Dir(legs[i]), Dir(legs[(i + 1) % legs.Count])) > 1f) turns++;
+        float turn = Mathf.Min(turnSeconds, (period - dwell) * 0.5f / Mathf.Max(1, turns));
+        float walkTime = period - dwell - turn * turns;
+
+        float total = 0f;
+        foreach (var leg in legs) total += Vector2.Distance(leg.from, leg.to);
+
+        for (int i = 0; i < legs.Count; i++)
+        {
+            var leg = legs[i];
+            Vector2 dir = Dir(leg), next = Dir(legs[(i + 1) % legs.Count]);
+            schedule.Add(new Segment
+            {
+                from = leg.from,
+                to = leg.to,
+                faceFrom = dir,
+                faceTo = dir,
+                walk = true,
+                duration = walkTime * Vector2.Distance(leg.from, leg.to) / total,
+            });
+            if (route.visitStorage && leg.to == (Vector2)route.storageCell && dwell > 0f)
+                schedule.Add(new Segment { from = leg.to, to = leg.to, faceFrom = dir, faceTo = dir, duration = dwell });
+            if (Vector2.Angle(dir, next) > 1f)
+                schedule.Add(new Segment { from = leg.to, to = leg.to, faceFrom = dir, faceTo = next, duration = turn });
+        }
+    }
+
+    static Vector2 Dir((Vector2 from, Vector2 to) leg) => (leg.to - leg.from).normalized;
+
+    /// <summary>Patrol position and facing at run time t (the same t always gives the same pose).</summary>
     public void ShowAt(float t)
     {
         if (map == null) return;
 
-        float period = Mathf.Max(0.1f, route.period);
-        float phase = Mathf.Repeat(t, period);
-        // A guard without a storage stop "visits" its own end point, so the side trip has
-        // zero length. (Using route.storageCell here would send it to cell 0,0.)
-        Vector2 storage = route.visitStorage ? route.storageCell : pointB;
-        float dwell = route.visitStorage ? Mathf.Clamp(route.storageDwell, 0f, period - 0.1f) : 0f;
-        float mainDistance = Vector2.Distance(pointA, pointB);
-        float sideDistance = Vector2.Distance(pointB, storage);
-        float half = (period - dwell) / 2f;
-        float mainTime = half * mainDistance / Mathf.Max(0.01f, mainDistance + sideDistance);
-
-        if (phase < mainTime)
-            FollowLeg(pointA, pointB, phase, mainTime);
-        else if (phase < half)
-            FollowLeg(pointB, storage, phase - mainTime, half - mainTime);
-        else if (phase < half + dwell)
-            FollowLeg(pointB, storage, 1f, 1f);
-        else if (phase < period - mainTime)
-            FollowLeg(storage, pointB, phase - half - dwell, half - mainTime);
+        walking = false;
+        if (schedule.Count == 0)
+        {
+            DocPos = pointA;
+            Facing = route.stationaryFacing.normalized;
+        }
         else
-            FollowLeg(pointB, pointA, phase - period + mainTime, mainTime);
+        {
+            float phase = Mathf.Repeat(t, Mathf.Max(0.1f, route.period));
+            Segment s = schedule[schedule.Count - 1];
+            foreach (Segment seg in schedule)
+            {
+                s = seg;
+                if (phase < seg.duration) break;
+                phase -= seg.duration;
+            }
+            float p = s.duration > 0f ? Mathf.Clamp01(phase / s.duration) : 1f;
+            DocPos = Vector2.Lerp(s.from, s.to, p);
+            Facing = WalkMath.Turn(s.faceFrom, s.faceTo, p);
+            walking = s.walk;
+        }
 
         transform.position = map.DocToWorld(DocPos);
-        if (facingVisual != null)
+        if (walker != null && walker.HasFrames)
+        {
+            walker.Show(Facing, walking, t);
+        }
+        else if (facingVisual != null)
         {
             var worldFacing = new Vector3(Facing.x, -Facing.y, 0f); // document y points down
             facingVisual.up = imageFacesDown ? -worldFacing : worldFacing;
         }
-    }
-
-    void FollowLeg(Vector2 from, Vector2 to, float elapsed, float duration)
-    {
-        DocPos = Vector2.Lerp(from, to, duration > 0f ? elapsed / duration : 0f);
-        Vector2 direction = to - from;
-        Facing = direction == Vector2.zero ? route.stationaryFacing.normalized : direction.normalized;
     }
 
     public bool CanSee(Vector2 target)
