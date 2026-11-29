@@ -19,11 +19,19 @@
 
 ### מטלה 6 — פתיחה ומפות
 
-פתחו את `Assets/Scenes/MainMenu.unity` ב־Unity 6000.3.27f1 ולחצו **Play**.
+פתחו את `Assets/Scenes/Opening.unity` ב־Unity 6000.3.27f1 ולחצו **Play** (בגרסת הדפדפן הפתיחה מופיעה בכניסה הראשונה, וכפתור **Story** בתפריט מציג אותה שוב).
 
-**א1 · תהליך הפתיחה.** בחרו **Tutorial**. המכתב של סופי אלברז מציג את תעלומת היהלום המזויף. **Rehearse** פותח את אימון המוסך, וחץ מונפש מצביע על ההאקר. אחרי בחירת ההאקר והמתגנב, **Start planning** פותח את המפה. ההדרכה מלמדת לתזמן את כיבוי המצלמה, לתכנן איסוף וחילוץ ולצפות בביצוע המשותף בלחיצה על **RUN**.
+**א1 · תהליך הפתיחה (כ־30 שניות).**
 
-- ערכו את `Story Brief` ואת `Practice Brief` ב־Inspector של `TeamSelectScreen` בסצנת `TeamSelect`. [תדריך והכוונת הצוות](Assets/Scripts/UI/TeamSelectScreen.cs#L12), [חץ והילה](Assets/Scripts/Tutorial/GuideOverlay.cs#L146), [הדרכת המפה וציר הזמן](Assets/Scripts/Tutorial/TutorialDirector.cs#L22).
+1. **קומיקס מונפש של סיפור הרקע:** חמישה איורים, כל אחד עם תנועת מצלמה איטית, מעבר דהייה וכיתוב: העיר הייסטרפורט, יד שמחליפה את היהלום "לב הייסטרפורט" בזיוף, כותרת העיתון על מעצר סופי אלברז, קושובייב מחזיק את היהלום האמיתי במשרד, והצוות במחבוא המתפרק כשהמכתב מגיע.
+2. **המכתב של סופי** נכתב מילה אחר מילה בכתב יד על דף מהכלא, ומסביר לשחקן את המטרה: לנקות את שמה ולהתחיל באימון במוסך.
+3. **המדריך:** בחרו **Tutorial**. **Rehearse** פותח את אימון המוסך, וחץ מונפש מצביע על ההאקר. אחרי בחירת ההאקר והמתגנב, **Start planning** פותח את המפה. ההדרכה מלמדת לתזמן את כיבוי המצלמה, לתכנן איסוף וחילוץ ולצפות בביצוע המשותף בלחיצה על **RUN**.
+
+- לחיצה על המסך עוברת לאיור הבא או משלימה את המכתב. **Skip** מדלג לתפריט.
+- ב־Inspector של `Opening Screen` (בסצנה `Opening`) אפשר לשנות לכל איור את התמונה, הכיתוב, המשך, הזום ונקודת המיקוד, וגם את טקסט המכתב, מהירות הכתיבה, הפונט וצבע הדיו.
+- [רכיב הפתיחה](Assets/Scripts/UI/OpeningScreen.cs#L12), [רשימת האיורים](Assets/Scripts/UI/OpeningScreen.cs#L28), [טקסט המכתב](Assets/Scripts/UI/OpeningScreen.cs#L45), [אנימציית האיורים והכתיבה](Assets/Scripts/UI/OpeningScreen.cs#L175), [כתיבה מילה אחר מילה](Assets/Scripts/Core/OpeningMath.cs#L72), [הצגה רק בכניסה הראשונה](Assets/Scripts/Game/GameManager.cs#L65), [כפתור Story](Assets/Scripts/UI/MainMenuScreen.cs#L45).
+- המדריך: [תדריך והכוונת הצוות](Assets/Scripts/UI/TeamSelectScreen.cs#L15), [חץ והילה](Assets/Scripts/Tutorial/GuideOverlay.cs#L62), [הדרכת המפה וציר הזמן](Assets/Scripts/Tutorial/TutorialDirector.cs#L50).
+- האיורים נוצרו בעזרת Gemini לפי תיאור הסיפור במסמך [dramatic-elements.md](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Design/blob/main/dramatic-elements.md). פונט כתב היד הוא [Caveat](https://github.com/googlefonts/caveat) ברישיון OFL ([רישיון](Assets/Resources/Fonts/Caveat-OFL.txt)).
 
 **א2 · מפות.** כל ארבע הבחירות זמינות מהתפריט הראשי. בחרו שוד, הוסיפו את גודל הצוות הנדרש ולחצו **Start planning**. לחיצה על דמות פותחת ציר זמן שאפשר לגרור כדי לצפות בסיור השומרים.
 
@@ -33,9 +41,24 @@
 | בינונית, מוזיאון | [Museum](Assets/Scenes/Museum.unity) | 3 דמויות, מצלמה ושומר נוספים במסדרון השירות, קוד המחולק בין המסוף למחסן |
 | קשה, בנק | [Bank](Assets/Scenes/Bank.unity) | 4 דמויות, מצלמה רביעית, סיור מהיר יותר במסדרון, דלת כפולה, שני לוחות, סורג וחידת ציורים |
 
-- המפות משתמשות בתוכנית המבנה המשותפת מהשרטוטים של מטלה 4, עם צבע לכל חדר ופריסת עצמים נפרדת לכל קושי. ב־Inspector ערכו את `Layout` ו־`Room Layout` ב־Grid, את רשימת `Fixtures` ואת ההגדרות של המצלמות והסיורים ב־Level. [תפריט](Assets/Scripts/UI/MainMenuScreen.cs#L63), [בניית Tilemap](Assets/Scripts/World/MapBuilder.cs#L212), [צבעי חדרים](Assets/Scripts/World/HeistMapFixtures.cs#L30), [עצמים ולייזר מונפש](Assets/Scripts/World/HeistMapFixtures.cs#L99), [יצירת דמויות ואבטחה](Assets/Scripts/World/LevelSpawner.cs#L80), [תזמון הסיור](Assets/Scripts/Actors/Guard.cs#L56).
-- דלתות, מסופים, רמזים ולוחות הם עצמי מפה עם אזורי Trigger. תכנון תנועה, תצוגה מקדימה ושוד בסיסי זמינים דרך מנגנון ההרצה הקיים. חוקי הכספת, הלייזר, טיימר ה־55 שניות ויכולות הצוות הייעודיות מתועדים בתכנון הרמות ומיועדים לשלב המשחק המלא.
-- ב־**Window → General → Test Runner → PlayMode** הריצו את `AssignmentSixTests`. הבדיקות מכסות את המכתב וההכוונה במשך 30 שניות, ואת המעבר דרך בחירת הצוות לכל אחת משלוש המפות. [בדיקות](Assets/Tests/PlayMode/AssignmentSixTests.cs#L9).
+- המפות משתמשות בתוכנית המבנה המשותפת מהשרטוטים של מטלה 4, עם צבע לכל חדר ופריסת עצמים נפרדת לכל קושי. ב־Inspector ערכו את `Layout` ו־`Room Layout` ב־Grid, את רשימת `Fixtures` ואת ההגדרות של המצלמות והסיורים ב־Level. [תפריט](Assets/Scripts/UI/MainMenuScreen.cs#L67), [בניית Tilemap](Assets/Scripts/World/MapBuilder.cs#L198), [רצפה מרוצפת](Assets/Scripts/World/MapBuilder.cs#L172), [צבעי חדרים](Assets/Scripts/World/HeistMapFixtures.cs#L113), [יצירת דמויות ואבטחה](Assets/Scripts/World/LevelSpawner.cs#L103).
+- **עצמים:** שלטי חדרים, דלת נעולה, דלת כספת, שער כפול, פתח אוורור, מסוף מחשב, לוחות בקרה, פתקים עם רמזים וציורים. לכל עצם יש תמונה, אזור Trigger, ואפשר לקבוע ב־Inspector את התמונה, הגודל, התווית והאורות שלו. בבנק, הציורים בגלריה צבעוניים בלבד, ופתק בחדר המחשב מגלה איזו ספרה מתאימה לכל צבע. [הגדרות עצם](Assets/Scripts/World/HeistMapFixtures.cs#L18), [יצירת עצם](Assets/Scripts/World/HeistMapFixtures.cs#L135).
+- **אנימציות:** הלייזר פועם, נורות מהבהבות על השער והלוחות, מסך המחשב זוהר ([אנימציית העצמים](Assets/Scripts/World/HeistMapFixtures.cs#L238)). הדמויות והשומרים מוצגים מלפנים, מאחור ומהצד לפי כיוון ההליכה, עם צעדים ([WalkAnimator](Assets/Scripts/Actors/WalkAnimator.cs#L10), [בחירת התמונה](Assets/Scripts/Actors/WalkAnimator.cs#L45), [כיוון הדמויות](Assets/Scripts/Actors/Character.cs#L84)). שומר שמגיע לסוף המסלול עוצר ומסתובב במשך שנייה, ושדה הראייה מסתובב איתו ([מסלול השומר](Assets/Scripts/Actors/Guard.cs#L87), [הסיבוב](Assets/Scripts/Core/WalkMath.cs#L32)).
+- **מפות גדולות על מסך קטן:** גלגלת או צביטה מקרבות עד פי 6, גרירה מזיזה את המפה, ו־**Fit map** מחזיר לתצוגה המלאה ([זום וגרירה](Assets/Scripts/UI/CameraPanZoom.cs#L11), [התאמת המצלמה](Assets/Scripts/UI/CameraFit.cs#L56)). כשיש הרבה דמויות, שורות ציר הזמן מתקצרות כדי שכולן ייכנסו ([גובה שורה](Assets/Scripts/UI/PlanningUI.cs#L317)).
+- תכנון תנועה, תצוגה מקדימה ושוד בסיסי זמינים דרך מנגנון ההרצה הקיים. חוקי הכספת, הלייזר, טיימר ה־55 שניות ויכולות הצוות הייעודיות מתועדים בתכנון הרמות ומיועדים לשלב המשחק המלא.
+- דמויות הפורץ, המתחזה והטכנאי ודפי ההליכה של כל הדמויות נוצרו בעזרת Gemini, באותו סגנון של הדמויות הקיימות.
+
+**בדיקות יחידה.** ב־**Window → General → Test Runner**:
+
+| לשונית | קובץ | מה נבדק |
+| --- | --- | --- |
+| EditMode | [GridMathTests](Assets/Tests/EditMode/GridMathTests.cs) | חיפוש המסלול הקצר ביותר (BFS) סביב קירות, חדר סגור, קירות דקים וקו הראייה של השומרים ([GridMath](Assets/Scripts/Core/GridMath.cs#L27), [קו ראייה](Assets/Scripts/Core/GridMath.cs#L85)) |
+| EditMode | [WalkMathTests](Assets/Tests/EditMode/WalkMathTests.cs) | בחירת התמונה לפי כיוון, סיבוב השומר דרך הצד, החלפת הצעדים |
+| EditMode | [OpeningMathTests](Assets/Tests/EditMode/OpeningMathTests.cs) | דהייה וזום של האיורים, כתיבת המכתב מילה אחר מילה |
+| EditMode | [CameraMathTests](Assets/Tests/EditMode/CameraMathTests.cs) | הזום והגרירה לא יוצאים מגבולות המפה ([CameraMath](Assets/Scripts/Core/CameraMath.cs#L13)) |
+| PlayMode | [AssignmentSixTests](Assets/Tests/PlayMode/AssignmentSixTests.cs#L9) | התפריט, ההכוונה בבחירת הצוות, טעינת שלוש המפות עם העצמים שלהן, ועצירת השומר במחסן |
+
+החישובים הלא טריוויאליים נמצאים ב־`Assets/Scripts/Core` (ספריית `PerfectHeist.Core`), כדי שאפשר יהיה לבדוק אותם בלי להריץ סצנה. כל 36 הבדיקות עוברות.
 
 ### מטלה 5: בדיקת האירוע החי (Live Ops)
 
