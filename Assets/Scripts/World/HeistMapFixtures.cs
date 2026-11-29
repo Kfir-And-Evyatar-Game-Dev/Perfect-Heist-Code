@@ -5,9 +5,11 @@ using UnityEngine;
 /// Dresses a heist map after MapBuilder has built its walls and floor:
 /// 1. Paints every room in its own floor colour, from a second text map (Room Layout)
 ///    that has the same size as the walls map and a letter per cell (A = first room colour, ...).
-/// 2. Places the fixtures (safe, display cases, laser beams...) as labelled boxes, each with
-///    a trigger collider so the game can detect who stands on it.
-/// 3. Fixtures marked "pulse" (laser beams) fade in and out all the time.
+/// 2. Places the fixtures (signs, doors, vault, terminal, notes, paintings, laser beams...),
+///    each with a picture from Resources/Fixtures (or a plain coloured box), an optional label,
+///    and a trigger collider so the game can detect who stands on it.
+/// 3. Animates them: laser beams ("pulse") fade in and out, and small lights on a fixture
+///    (gate, control panel, computer screen) blink or glow.
 /// </summary>
 [RequireComponent(typeof(MapBuilder))]
 public sealed class HeistMapFixtures : MonoBehaviour
@@ -20,6 +22,33 @@ public sealed class HeistMapFixtures : MonoBehaviour
         public Color color = Color.white;
         public Vector2 size = new Vector2(0.82f, 0.52f);
         public bool pulse;
+
+        [Tooltip("Picture in Resources/Fixtures. Empty = a plain coloured box.")]
+        public string art;
+        [Tooltip("Size of the picture compared to Size (it keeps its own shape).")]
+        public float artScale = 1f;
+        [Tooltip("Keep the coloured box behind the picture (it shows through, e.g. a painting's canvas).")]
+        public bool colorBehind;
+        public bool showLabel = true;
+        [Tooltip("Text size compared to the normal label size (smaller for long text on a small note).")]
+        public float labelScale = 1f;
+        public Color labelColor = Color.white;
+        [Tooltip("Label position, in cells from the centre of the fixture.")]
+        public Vector2 labelOffset;
+        [Tooltip("Small lights on the picture, in cells from its centre.")]
+        public Vector2[] lights;
+        public Color lightColor = Color.red;
+        [Tooltip("On = the lights blink on and off. Off = they glow softly up and down.")]
+        public bool lightsBlink = true;
+    }
+
+    /// <summary>A light on a fixture and how it animates.</summary>
+    struct FixtureLight
+    {
+        public SpriteRenderer renderer;
+        public Color color;
+        public bool blink;
+        public float phase;
     }
 
     [Tooltip("Same size as the walls map. One letter per cell: A = first room colour, B = second, ... Any other character = Default Floor.")]
@@ -64,7 +93,14 @@ public sealed class HeistMapFixtures : MonoBehaviour
     [Tooltip("Lowest opacity of a pulsing fixture (1 = no fading).")]
     [SerializeField, Range(0f, 1f)] float pulseMinAlpha = 0.45f;
 
+    [Header("Lights")]
+    [Tooltip("Size of a light on a fixture, in cells.")]
+    [SerializeField, Min(0.01f)] float lightSize = 0.22f;
+    [Tooltip("Blinks (or glows) per second.")]
+    [SerializeField, Min(0f)] float lightSpeed = 1.2f;
+
     readonly List<SpriteRenderer> pulses = new();
+    readonly List<FixtureLight> lights = new();
 
     void Awake()
     {
@@ -102,35 +138,101 @@ public sealed class HeistMapFixtures : MonoBehaviour
         fixture.transform.SetParent(transform);
         fixture.transform.position = map.DocToWorld(item.cell);
 
-        var visual = new GameObject("Face");
-        visual.transform.SetParent(fixture.transform, false);
-        var renderer = visual.AddComponent<SpriteRenderer>();
-        renderer.sprite = map.WallLineSprite;
-        renderer.color = item.color;
-        renderer.sortingOrder = fixtureSortingOrder;
-        Vector2 spriteSize = renderer.sprite.bounds.size;
-        visual.transform.localScale = new Vector3(item.size.x / spriteSize.x, item.size.y / spriteSize.y, 1);
-
         var region = fixture.AddComponent<BoxCollider2D>();
         region.isTrigger = true;
         region.size = item.size;
 
-        // Laser beams only pulse; they have no label.
-        if (item.pulse)
+        Sprite art = LoadArt(item.art);
+        Vector2 artSize = art != null ? FitInside(art.bounds.size, item.size * item.artScale) : item.size;
+
+        // The coloured box: alone when there's no picture, or behind a picture that lets it show through.
+        if (art == null || item.colorBehind)
         {
-            pulses.Add(renderer);
-            return;
+            Vector2 boxSize = art == null ? item.size : artSize * 0.85f;
+            SpriteRenderer box = AddSprite(fixture.transform, "Box", map.WallLineSprite, item.color, boxSize, fixtureSortingOrder);
+            if (item.pulse) pulses.Add(box);
         }
+        if (art != null) AddSprite(fixture.transform, "Picture", art, Color.white, artSize, fixtureSortingOrder + 1);
+
+        if (item.lights != null)
+        {
+            foreach (Vector2 offset in item.lights)
+            {
+                SpriteRenderer glow = AddSprite(fixture.transform, "Light", GlowSprite, item.lightColor,
+                                                Vector2.one * lightSize, fixtureSortingOrder + 2);
+                glow.transform.localPosition = offset;
+                lights.Add(new FixtureLight { renderer = glow, color = item.lightColor, blink = item.lightsBlink, phase = Random.value });
+            }
+        }
+
+        // Laser beams only pulse; they have no label.
+        if (item.pulse || !item.showLabel) return;
 
         var label = new GameObject("Label");
         label.transform.SetParent(fixture.transform, false);
+        label.transform.localPosition = item.labelOffset;
         var caption = label.AddComponent<TextMesh>();
         caption.text = item.label;
         caption.anchor = TextAnchor.MiddleCenter;
         caption.alignment = TextAlignment.Center;
         caption.fontSize = labelFontSize;
-        caption.characterSize = labelCharacterSize;
+        caption.characterSize = labelCharacterSize * item.labelScale;
+        caption.color = item.labelColor;
         label.GetComponent<MeshRenderer>().sortingOrder = labelSortingOrder;
+    }
+
+    static SpriteRenderer AddSprite(Transform parent, string name, Sprite sprite, Color color, Vector2 size, int order)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.color = color;
+        renderer.sortingOrder = order;
+        Vector2 spriteSize = sprite.bounds.size;
+        go.transform.localScale = new Vector3(size.x / spriteSize.x, size.y / spriteSize.y, 1f);
+        return renderer;
+    }
+
+    /// <summary>The largest size with the picture's own shape that fits inside the box.</summary>
+    static Vector2 FitInside(Vector2 picture, Vector2 box)
+    {
+        float scale = Mathf.Min(box.x / picture.x, box.y / picture.y);
+        return picture * scale;
+    }
+
+    Sprite LoadArt(string art)
+    {
+        if (string.IsNullOrEmpty(art)) return null;
+        Sprite sprite = Resources.Load<Sprite>("Fixtures/" + art);
+        if (sprite == null) Debug.LogWarning($"{name}: no picture Resources/Fixtures/{art}, using a plain box.", this);
+        return sprite;
+    }
+
+    static Sprite glowSprite;
+
+    /// <summary>A soft round dot, made once in code: bright in the middle, fading to the edge.</summary>
+    static Sprite GlowSprite
+    {
+        get
+        {
+            if (glowSprite != null) return glowSprite;
+            const int size = 32;
+            var texture = new Texture2D(size, size) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), Vector2.one * size / 2f) / (size / 2f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d) * Mathf.Clamp01(1f - d));
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            glowSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            return glowSprite;
+        }
     }
 
     void Update()
@@ -141,6 +243,15 @@ public sealed class HeistMapFixtures : MonoBehaviour
             Color color = beam.color;
             color.a = alpha;
             beam.color = color;
+        }
+
+        foreach (FixtureLight light in lights)
+        {
+            float t = Time.unscaledTime * lightSpeed + light.phase;
+            float a = light.blink ? (Mathf.Repeat(t, 1f) < 0.5f ? 1f : 0.15f) : Mathf.Lerp(0.35f, 1f, 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f));
+            Color c = light.color;
+            c.a *= a;
+            light.renderer.color = c;
         }
     }
 

@@ -11,7 +11,7 @@ using UnityEngine;
 public class CameraPanZoom : MonoBehaviour
 {
     [Tooltip("How close the player can zoom in (1 = whole map, 3 = three times closer).")]
-    [SerializeField, Min(1f)] float maxZoom = 3f;
+    [SerializeField, Min(1f)] float maxZoom = 6f;
 
     [Tooltip("How much one notch of the mouse wheel zooms.")]
     [SerializeField, Min(1.01f)] float wheelStep = 1.15f;
