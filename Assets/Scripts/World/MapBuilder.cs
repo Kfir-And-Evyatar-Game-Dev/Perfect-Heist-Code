@@ -129,85 +129,24 @@ public class MapBuilder : MonoBehaviour
     /// <summary>The layout character at a document cell, e.g. '$' for the target.</summary>
     public char CharAt(int x, int y) => Rows[y][x];
 
-    public bool InBounds(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.y < Height && c.x < Rows[c.y].Length;
+    // The grid logic itself lives in GridMath (PerfectHeist.Core) so it can be unit tested.
+
+    public bool InBounds(Vector2Int c) => GridMath.InBounds(Rows, c);
 
     /// <summary>A cell characters can stand on: inside the map and not a wall.</summary>
-    public bool IsWalkable(Vector2Int c) => InBounds(c) && CharAt(c.x, c.y) != '#';
-
-    static readonly Vector2Int[] Directions =
-        { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+    public bool IsWalkable(Vector2Int c) => GridMath.IsWalkable(Rows, c);
 
     /// <summary>
     /// Shortest 4-direction path between two document cells (breadth-first search).
     /// Includes both ends. Returns null when the target can't be reached.
     /// </summary>
-    public List<Vector2Int> FindPath(Vector2Int from, Vector2Int to)
-    {
-        if (!IsWalkable(from) || !IsWalkable(to)) return null;
+    public List<Vector2Int> FindPath(Vector2Int from, Vector2Int to) => GridMath.FindPath(Rows, from, to);
 
-        var cameFrom = new Dictionary<Vector2Int, Vector2Int> { [from] = from };
-        var queue = new Queue<Vector2Int>();
-        queue.Enqueue(from);
+    /// <summary>True when the point (document coordinates) is inside a wall as it is drawn.</summary>
+    public bool IsWallAt(Vector2 p) => GridMath.IsWallAt(Rows, p, thinWalls, wallThickness);
 
-        while (queue.Count > 0)
-        {
-            Vector2Int cell = queue.Dequeue();
-            if (cell == to) break;
-            foreach (Vector2Int d in Directions)
-            {
-                Vector2Int next = cell + d;
-                if (IsWalkable(next) && !cameFrom.ContainsKey(next))
-                {
-                    cameFrom[next] = cell;
-                    queue.Enqueue(next);
-                }
-            }
-        }
-
-        if (!cameFrom.ContainsKey(to)) return null;
-
-        var path = new List<Vector2Int>();
-        for (Vector2Int c = to; c != from; c = cameFrom[c]) path.Add(c);
-        path.Add(from);
-        path.Reverse();
-        return path;
-    }
-
-    /// <summary>
-    /// True when the point (document coordinates) is inside a wall as it is drawn:
-    /// a thin bar through the middle of the wall cells (or the full cell when thin walls are off).
-    /// Points outside the map count as wall.
-    /// </summary>
-    public bool IsWallAt(Vector2 p)
-    {
-        var cell = new Vector2Int(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y));
-        if (!InBounds(cell)) return true;
-        if (CharAt(cell.x, cell.y) != '#') return false;
-        if (!thinWalls) return true;
-
-        float h = wallThickness / 2f;
-        Vector2 local = p - cell; // -0.5..0.5 inside the cell
-        bool inX = Mathf.Abs(local.x) <= h, inY = Mathf.Abs(local.y) <= h;
-        if (inX && inY) return true;                                                   // centre post
-        if (inY && local.x >= 0 && IsWallCell(cell.x + 1, cell.y)) return true;        // bar to the right
-        if (inY && local.x <= 0 && IsWallCell(cell.x - 1, cell.y)) return true;        // bar to the left
-        if (inX && local.y >= 0 && IsWallCell(cell.x, cell.y + 1)) return true;        // bar downward
-        if (inX && local.y <= 0 && IsWallCell(cell.x, cell.y - 1)) return true;        // bar upward
-        return false;
-    }
-
-    /// <summary>
-    /// True when nothing blocks the straight line between two document positions.
-    /// Uses the same wall shape that is drawn, so what the player sees is what counts.
-    /// </summary>
-    public bool HasLineOfSight(Vector2 a, Vector2 b)
-    {
-        float distance = Vector2.Distance(a, b);
-        int steps = Mathf.Max(1, Mathf.CeilToInt(distance / 0.05f));
-        for (int i = 1; i < steps; i++)
-            if (IsWallAt(Vector2.Lerp(a, b, i / (float)steps))) return false;
-        return true;
-    }
+    /// <summary>True when nothing blocks the straight line between two document positions.</summary>
+    public bool HasLineOfSight(Vector2 a, Vector2 b) => GridMath.HasLineOfSight(Rows, a, b, thinWalls, wallThickness);
 
     /// <summary>How far a ray from <paramref name="origin"/> travels before hitting a wall (at most maxDistance).</summary>
     public float RayDistance(Vector2 origin, Vector2 direction, float maxDistance)
