@@ -23,6 +23,11 @@ public class CharacterData
 [RequireComponent(typeof(Collider2D))]
 public class Character : MonoBehaviour
 {
+    const float MinMove = 1e-6f;                // squared; smaller moves count as standing still
+    const int BodySortingOrder = 5;             // above the floor, cones and fixtures
+    const float BoardedScale = 0.2f;            // size when it disappears into the van
+    const float DiamondReach = 0.25f;           // cells
+
     /// <summary>Walking speed in cells per second (from the level design).</summary>
     [SerializeField, Min(0.01f)] float walkSpeed = 2f;
     public float Speed => walkSpeed;
@@ -86,7 +91,7 @@ public class Character : MonoBehaviour
         if (walker == null || !walker.HasFrames || Boarded) return;
         Vector2 moved = DocPos - lastPos;
         lastPos = DocPos;
-        bool moving = moved.sqrMagnitude > 1e-6f;
+        bool moving = moved.sqrMagnitude > MinMove;
         if (moving) facing = moved;
         walker.Show(facing, moving, Time.time);
     }
@@ -117,7 +122,7 @@ public class Character : MonoBehaviour
         {
             if (data.sprite != null) body.sprite = data.sprite;
             body.color = color;
-            body.sortingOrder = 5;
+            body.sortingOrder = BodySortingOrder;
         }
         CharacterInfo info = CharacterCatalog.Get(Role);
         if (walker != null && info != null) walker.Setup(body, info.portrait);
@@ -202,7 +207,7 @@ public class Character : MonoBehaviour
             // Slide into the van and shrink over BoardTime seconds, then disappear.
             float p = Mathf.Clamp01((t - boardStart) / BoardTime);
             target = Vector3.Lerp(target, van.transform.position, p);
-            transform.localScale = baseScale * Mathf.Lerp(1f, 0.2f, p);
+            transform.localScale = baseScale * Mathf.Lerp(1f, BoardedScale, p);
             if (p >= 1f)
             {
                 Boarded = true;
@@ -253,7 +258,7 @@ public class Character : MonoBehaviour
         // the physics engine directly which colliders overlap our position.
         if (touchingDiamond == null)
         {
-            foreach (Collider2D hit in Physics2D.OverlapCircleAll(map.DocToWorld(DocPos), 0.25f))
+            foreach (Collider2D hit in Physics2D.OverlapCircleAll(map.DocToWorld(DocPos), DiamondReach))
                 if (hit.TryGetComponent(out Diamond d)) touchingDiamond = d;
         }
 

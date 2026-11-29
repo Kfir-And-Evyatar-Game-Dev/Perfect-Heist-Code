@@ -183,6 +183,11 @@ public class LevelSpawner : MonoBehaviour
     /// off at second 3, the sneak waits for the guard to turn its back, crosses,
     /// takes the diamond and both meet at the van.
     /// </summary>
+    // The demo plan for the practice garage (cells of the garage map, seconds).
+    const float DemoHackerWait = 3f, DemoSneakWait = 6f;
+    static readonly Vector2Int DemoFirstRoom = new Vector2Int(3, 3), DemoDoor = new Vector2Int(7, 2);
+    static readonly Vector2Int DemoSafeTop = new Vector2Int(9, 1), DemoSafeBottom = new Vector2Int(9, 4), DemoBeforeExit = new Vector2Int(8, 4);
+
     public void ApplyDemoPlan()
     {
         Character hacker = characters.Find(c => c.Role == CharacterRole.Hacker);
@@ -196,7 +201,7 @@ public class LevelSpawner : MonoBehaviour
         Vector2Int exit = FindCell('X');
 
         hacker.Plan.Clear();
-        hacker.Plan.Add(new WaitCommand(3f));
+        hacker.Plan.Add(new WaitCommand(DemoHackerWait));
         hacker.Plan.Add(new DisableCameraCommand(cameras[0].Cell, CameraOffSeconds));
         hacker.Plan.Add(new MoveCommand(exit));
 
@@ -204,14 +209,14 @@ public class LevelSpawner : MonoBehaviour
         // Timing: cross the door while the camera is off (3-11) and the guard walks down,
         // take the diamond while its back is turned, then leave along x=9.
         sneak.Plan.Clear();
-        sneak.Plan.Add(new MoveCommand(new Vector2Int(3, 3)));
-        sneak.Plan.Add(new WaitCommand(6f));
-        sneak.Plan.Add(new MoveCommand(new Vector2Int(7, 2)));
+        sneak.Plan.Add(new MoveCommand(DemoFirstRoom));
+        sneak.Plan.Add(new WaitCommand(DemoSneakWait));
+        sneak.Plan.Add(new MoveCommand(DemoDoor));
         sneak.Plan.Add(new MoveCommand(FindCell('$')));
         sneak.Plan.Add(new PickupCommand());
-        sneak.Plan.Add(new MoveCommand(new Vector2Int(9, 1)));
-        sneak.Plan.Add(new MoveCommand(new Vector2Int(9, 4)));
-        sneak.Plan.Add(new MoveCommand(new Vector2Int(8, 4)));
+        sneak.Plan.Add(new MoveCommand(DemoSafeTop));
+        sneak.Plan.Add(new MoveCommand(DemoSafeBottom));
+        sneak.Plan.Add(new MoveCommand(DemoBeforeExit));
         sneak.Plan.Add(new MoveCommand(exit));
 
         hacker.PreparePlan();

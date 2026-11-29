@@ -148,18 +148,18 @@ public sealed class HeistMapFixtures : MonoBehaviour
         // The coloured box: alone when there's no picture, or behind a picture that lets it show through.
         if (art == null || item.colorBehind)
         {
-            Vector2 boxSize = art == null ? item.size : artSize * 0.85f;
+            Vector2 boxSize = art == null ? item.size : artSize * BoxBehindArt;
             SpriteRenderer box = AddSprite(fixture.transform, "Box", map.WallLineSprite, item.color, boxSize, fixtureSortingOrder);
             if (item.pulse) pulses.Add(box);
         }
-        if (art != null) AddSprite(fixture.transform, "Picture", art, Color.white, artSize, fixtureSortingOrder + 1);
+        if (art != null) AddSprite(fixture.transform, "Picture", art, Color.white, artSize, fixtureSortingOrder + PictureLayer);
 
         if (item.lights != null)
         {
             foreach (Vector2 offset in item.lights)
             {
                 SpriteRenderer glow = AddSprite(fixture.transform, "Light", GlowSprite, item.lightColor,
-                                                Vector2.one * lightSize, fixtureSortingOrder + 2);
+                                                Vector2.one * lightSize, fixtureSortingOrder + LightLayer);
                 glow.transform.localPosition = offset;
                 lights.Add(new FixtureLight { renderer = glow, color = item.lightColor, blink = item.lightsBlink, phase = Random.value });
             }
@@ -212,12 +212,17 @@ public sealed class HeistMapFixtures : MonoBehaviour
     static Sprite glowSprite;
 
     /// <summary>A soft round dot, made once in code: bright in the middle, fading to the edge.</summary>
+    const float BoxBehindArt = 0.85f;           // the coloured box behind a picture is a bit smaller
+    const int PictureLayer = 1, LightLayer = 2; // above the box
+    const int GlowTextureSize = 32;
+    const float BlinkOnPart = 0.5f, BlinkOffAlpha = 0.15f, GlowMinAlpha = 0.35f;
+
     static Sprite GlowSprite
     {
         get
         {
             if (glowSprite != null) return glowSprite;
-            const int size = 32;
+            const int size = GlowTextureSize;
             var texture = new Texture2D(size, size) { wrapMode = TextureWrapMode.Clamp };
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
@@ -248,7 +253,7 @@ public sealed class HeistMapFixtures : MonoBehaviour
         foreach (FixtureLight light in lights)
         {
             float t = Time.unscaledTime * lightSpeed + light.phase;
-            float a = light.blink ? (Mathf.Repeat(t, 1f) < 0.5f ? 1f : 0.15f) : Mathf.Lerp(0.35f, 1f, 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f));
+            float a = light.blink ? (Mathf.Repeat(t, 1f) < BlinkOnPart ? 1f : BlinkOffAlpha) : Mathf.Lerp(GlowMinAlpha, 1f, 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f));
             Color c = light.color;
             c.a *= a;
             light.renderer.color = c;

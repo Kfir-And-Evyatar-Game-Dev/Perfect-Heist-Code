@@ -6,6 +6,11 @@ using UnityEngine.UI;
 /// <summary>Small helpers for building Unity UI from code, shared by all screens.</summary>
 public static class UIKit
 {
+    /// <summary>All screens are laid out for this resolution and scaled to the real screen.</summary>
+    public static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
+    const float MatchWidthAndHeight = 0.5f;
+    const int DefaultButtonFontSize = 32;
+
     public static readonly Color Background = new Color(0.06f, 0.07f, 0.10f);
     public static readonly Color Panel = new Color(0.10f, 0.11f, 0.15f, 0.96f);
     public static readonly Color Card = new Color(0.15f, 0.17f, 0.23f);
@@ -27,8 +32,8 @@ public static class UIKit
         canvas.sortingOrder = sortingOrder;
         var scaler = go.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.referenceResolution = ReferenceResolution;
+        scaler.matchWidthOrHeight = MatchWidthAndHeight;
         return canvas;
     }
 
@@ -80,7 +85,7 @@ public static class UIKit
     }
 
     public static Button NewButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick,
-                                   Color? color = null, int fontSize = 32)
+                                   Color? color = null, int fontSize = DefaultButtonFontSize)
     {
         Image img = NewImage(label, parent, color ?? ButtonColor);
         var b = img.gameObject.AddComponent<Button>();

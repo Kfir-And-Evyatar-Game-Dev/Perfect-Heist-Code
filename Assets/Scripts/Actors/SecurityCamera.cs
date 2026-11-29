@@ -9,6 +9,8 @@ using UnityEngine;
 [RequireComponent(typeof(CircleCollider2D))]
 public class SecurityCamera : MonoBehaviour
 {
+    const float AllAround = 360f;
+
     public static readonly List<SecurityCamera> All = new List<SecurityCamera>();
 
     [Tooltip("Child sprite (a circle) that shows the viewing radius.")]
@@ -43,7 +45,7 @@ public class SecurityCamera : MonoBehaviour
         {
             Material mat = rangeRenderer.sharedMaterial;
             rangeRenderer.enabled = false;
-            cone = VisionCone.Create("Camera view", map, () => Cell, null, radius, 360f, activeColor, mat, 2);
+            cone = VisionCone.Create("Camera view", map, () => Cell, null, radius, AllAround, activeColor, mat, VisionCone.SortingOrder);
             cone.transform.SetParent(transform.parent, true);
         }
 

@@ -11,6 +11,21 @@ using UnityEngine.UI;
 /// </summary>
 public class OpeningScreen : MonoBehaviour
 {
+    // Layout, in pixels at the 1920x1080 reference resolution.
+    const float PictureAspect = 16f / 9f;       // the panel pictures are 16:9
+    const int LetterMinFontSize = 24;
+    const float CaptionBarAlpha = 0.75f, CaptionOutlineAlpha = 0.9f, SkipAlpha = 0.6f;
+    static readonly Vector2 CaptionBarSize = new Vector2(4000f, 180f); // wider than any screen
+    const float CaptionSideMargin = 1080f;      // half the caption bar width minus the text width
+    const int SkipFontSize = 30, ContinueFontSize = 36;
+    const float SkipEdge = 30f, ContinueEdge = 40f;
+    static readonly Vector2 SkipSize = new Vector2(200f, 70f), ContinueSize = new Vector2(300f, 90f);
+
+    // The letter's slow zoom.
+    static readonly Vector2 LetterFocus = new Vector2(0.48f, 0.5f);
+    const float LetterZoomFrom = 1.05f, LetterZoomTo = 1.12f, LetterZoomSeconds = 15f;
+    const float MinFade = 0.01f;                // never divide by a zero fade time
+
     [System.Serializable]
     public class Panel
     {
@@ -100,7 +115,7 @@ public class OpeningScreen : MonoBehaviour
         picture.raycastTarget = false;
         var fitter = picture.gameObject.AddComponent<AspectRatioFitter>();
         fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-        fitter.aspectRatio = 16f / 9f;
+        fitter.aspectRatio = PictureAspect;
         pictureGroup = zoomRoot.gameObject.AddComponent<CanvasGroup>();
 
         // Handwriting, placed on the blank part of the letter paper (moves and zooms with the picture).
@@ -116,17 +131,17 @@ public class OpeningScreen : MonoBehaviour
         letterText.fontStyle = FontStyle.Bold;
         letterText.verticalOverflow = VerticalWrapMode.Truncate; // needed for best fit
         letterText.resizeTextForBestFit = true;
-        letterText.resizeTextMinSize = 24;
+        letterText.resizeTextMinSize = LetterMinFontSize;
         letterText.resizeTextMaxSize = letterSize;
         letterText.gameObject.SetActive(false);
 
         // Caption bar at the bottom.
-        Image bar = UIKit.NewImage("Caption bar", canvas, new Color(0f, 0f, 0f, 0.75f));
-        UIKit.Place(bar.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(4000, 180));
+        Image bar = UIKit.NewImage("Caption bar", canvas, new Color(0f, 0f, 0f, CaptionBarAlpha));
+        UIKit.Place(bar.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, CaptionBarSize);
         bar.raycastTarget = false;
         caption = UIKit.NewText(bar.transform, "", captionSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        UIKit.Stretch(caption.rectTransform, 1080, 0, 1080, 0);
-        caption.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+        UIKit.Stretch(caption.rectTransform, CaptionSideMargin, 0, CaptionSideMargin, 0);
+        caption.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, CaptionOutlineAlpha);
 
         // Tap anywhere = next. Must be under the buttons.
         Button tap = UIKit.NewImage("Tap", canvas, Color.clear).gameObject.AddComponent<Button>();
@@ -134,11 +149,11 @@ public class OpeningScreen : MonoBehaviour
         tap.transition = Selectable.Transition.None;
         tap.onClick.AddListener(Next);
 
-        Button skip = UIKit.NewButton(canvas, "Skip  >>", Finish, new Color(0f, 0f, 0f, 0.6f), 30);
-        UIKit.Place((RectTransform)skip.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30, -30), new Vector2(200, 70));
+        Button skip = UIKit.NewButton(canvas, "Skip  >>", Finish, new Color(0f, 0f, 0f, SkipAlpha), SkipFontSize);
+        UIKit.Place((RectTransform)skip.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-SkipEdge, -SkipEdge), SkipSize);
 
-        continueButton = UIKit.NewButton(canvas, "Continue  >", Finish, UIKit.Green, 36);
-        UIKit.Place((RectTransform)continueButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40, 40), new Vector2(300, 90));
+        continueButton = UIKit.NewButton(canvas, "Continue  >", Finish, UIKit.Green, ContinueFontSize);
+        UIKit.Place((RectTransform)continueButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-ContinueEdge, ContinueEdge), ContinueSize);
         continueButton.gameObject.SetActive(false);
     }
 
@@ -157,7 +172,7 @@ public class OpeningScreen : MonoBehaviour
             letterDone = false;
             letterText.text = OpeningMath.WrittenText(letter, 0);
             letterText.gameObject.SetActive(true);
-            SetFocus(new Vector2(0.48f, 0.5f));
+            SetFocus(LetterFocus);
         }
         else
         {
@@ -189,8 +204,8 @@ public class OpeningScreen : MonoBehaviour
         }
 
         // The letter: fade in, then Sophie's words appear one by one.
-        pictureGroup.alpha = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, fadeSeconds));
-        zoomRoot.localScale = Vector3.one * Mathf.Lerp(1.05f, 1.12f, OpeningMath.MoveProgress(elapsed, 15f));
+        pictureGroup.alpha = Mathf.Clamp01(elapsed / Mathf.Max(MinFade, fadeSeconds));
+        zoomRoot.localScale = Vector3.one * Mathf.Lerp(LetterZoomFrom, LetterZoomTo, OpeningMath.MoveProgress(elapsed, LetterZoomSeconds));
         if (!letterDone)
         {
             int words = OpeningMath.WordsWritten(letter, Time.time - letterStart - fadeSeconds, wordsPerSecond);

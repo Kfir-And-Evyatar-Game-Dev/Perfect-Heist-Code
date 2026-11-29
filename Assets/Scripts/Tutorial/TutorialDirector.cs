@@ -47,6 +47,12 @@ public class TutorialDirector : MonoBehaviour
         });
     }
 
+    // Sizes of the highlighted spots, in map cells.
+    static readonly Vector2 VanHighlight = new Vector2(1.7f, 1f);
+    const float CameraHighlightMargin = 0.4f;
+    const float CharacterHighlight = 0.95f;
+    const float WaitTolerance = 0.01f;          // seconds, against rounding
+
     List<GuideStep> BuildSteps()
     {
         Vector2Int diamond = spawner.FindCell('$');
@@ -63,10 +69,10 @@ public class TutorialDirector : MonoBehaviour
             GuideStep.Explain("This is the heist map. Your mission: steal the diamond\nand escape in the getaway van!", "Show me"),
             GuideStep.Show("This is the diamond. That's what we came for!", () => Cell(diamond)),
             GuideStep.Show("This is the getaway van. At the end, every crew member must get in.",
-                           () => World(spawner.Vans[0].transform.position, new Vector2(1.7f, 1f))),
+                           () => World(spawner.Vans[0].transform.position, VanHighlight)),
             GuideStep.Show("This is a guard. He walks up and down the blue dotted line.\nIf he sees one of your crew, the heist fails!", GuardRoute),
             GuideStep.Show("This is a security camera. It sees everyone inside the red circle.",
-                           () => World(cam.transform.position, Vector2.one * (cam.Radius * 2f + 0.4f))),
+                           () => World(cam.transform.position, Vector2.one * (cam.Radius * 2f + CameraHighlightMargin))),
             GuideStep.Show("This is your crew: the Hacker and the Sneak.\nYou will give each of them a plan.", Crew),
 
             // --- The Hacker
@@ -126,7 +132,7 @@ public class TutorialDirector : MonoBehaviour
     // ------------------------------------------------------------------ where to point
 
     Rect Cell(Vector2Int c) => World(map.DocToWorld(c), Vector2.one);
-    Rect Char(Character c) => World(c.transform.position, Vector2.one * 0.95f);
+    Rect Char(Character c) => World(c.transform.position, Vector2.one * CharacterHighlight);
     Rect World(Vector3 center, Vector2 size) => UIKit.ScreenRect(center, size);
 
     Rect Btn(string id)
@@ -158,7 +164,7 @@ public class TutorialDirector : MonoBehaviour
     bool Selected(Character c) => ui.PanelOpen && ui.Selected == c;
 
     static bool LastWait(Character c, float seconds) =>
-        c.Plan.Count > 0 && c.Plan[c.Plan.Count - 1] is WaitCommand w && w.Seconds >= seconds - 0.01f;
+        c.Plan.Count > 0 && c.Plan[c.Plan.Count - 1] is WaitCommand w && w.Seconds >= seconds - WaitTolerance;
 
     static bool LastMoveTo(Character c, Vector2Int cell) =>
         c.Plan.Count > 0 && c.Plan[c.Plan.Count - 1] is MoveCommand m && m.Target == cell;

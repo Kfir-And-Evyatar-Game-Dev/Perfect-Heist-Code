@@ -10,6 +10,9 @@ using UnityEngine;
 /// </summary>
 public static class GridMath
 {
+    /// <summary>Line of sight is checked at points this far apart (cells).</summary>
+    const float SightStep = 0.05f;
+
     static readonly Vector2Int[] Directions =
         { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
 
@@ -85,7 +88,7 @@ public static class GridMath
     public static bool HasLineOfSight(string[] rows, Vector2 a, Vector2 b, bool thinWalls, float wallThickness)
     {
         float distance = Vector2.Distance(a, b);
-        int steps = Mathf.Max(1, Mathf.CeilToInt(distance / 0.05f));
+        int steps = Mathf.Max(1, Mathf.CeilToInt(distance / SightStep));
         for (int i = 1; i < steps; i++)
             if (IsWallAt(rows, Vector2.Lerp(a, b, i / (float)steps), thinWalls, wallThickness)) return false;
         return true;

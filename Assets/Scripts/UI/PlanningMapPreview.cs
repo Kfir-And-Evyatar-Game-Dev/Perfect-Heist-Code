@@ -4,6 +4,21 @@ using UnityEngine;
 /// <summary>Draws route previews and selection markers on the planning map.</summary>
 internal sealed class PlanningMapPreview
 {
+    // Sizes in map cells, times in seconds.
+    const float PulseBase = 0.18f, PulseRange = 0.12f, PulseSpeed = 5f;
+    const float CameraMarkerExtraAlpha = 0.2f;
+    static readonly Color CameraMarkerColor = new Color(1f, 0.2f, 0.2f);
+    const int PathSortingOrder = 4, MarkerSortingOrder = 1;
+    const int PathCapVertices = 4, PathCornerVertices = 2;   // rounded ends and corners
+    const float SelectedPathAlpha = 0.95f, OtherPathAlpha = 0.45f;
+    const float SelectedPathWidth = 0.1f, OtherPathWidth = 0.06f;
+    const float PathStep = 0.1f;                // seconds between two points of a path
+    const float TimeTolerance = 0.001f;         // so the last point is not lost to rounding
+    const int MinPathPoints = 2;
+    const float PatrolDotSpacing = 0.3f, PatrolDotSize = 0.12f;
+    static readonly Color PatrolDotColor = new Color(0.3f, 0.55f, 1f, 0.8f);
+    const float CellMarkerSize = 0.86f, CameraMarkerSize = 1f;
+
     readonly Transform root;
     readonly MapBuilder map;
     readonly LevelSpawner spawner;
@@ -29,9 +44,9 @@ internal sealed class PlanningMapPreview
 
     public void UpdateHighlights(float time)
     {
-        float pulse = 0.18f + 0.12f * Mathf.Sin(time * 5f);
+        float pulse = PulseBase + PulseRange * Mathf.Sin(time * PulseSpeed);
         foreach (SpriteRenderer marker in cellMarkers) marker.color = new Color(1f, 1f, 1f, pulse);
-        foreach (SpriteRenderer marker in cameraMarkers) marker.color = new Color(1f, 0.2f, 0.2f, pulse + 0.2f);
+        foreach (SpriteRenderer marker in cameraMarkers) marker.color = new Color(CameraMarkerColor.r, CameraMarkerColor.g, CameraMarkerColor.b, pulse + CameraMarkerExtraAlpha);
     }
 
     void CreatePath(Character c)
@@ -39,9 +54,9 @@ internal sealed class PlanningMapPreview
         var lr = new GameObject("Path " + c.DisplayName).AddComponent<LineRenderer>();
         lr.transform.SetParent(root, false);
         lr.useWorldSpace = true;
-        lr.sortingOrder = 4;
-        lr.numCapVertices = 4;
-        lr.numCornerVertices = 2;
+        lr.sortingOrder = PathSortingOrder;
+        lr.numCapVertices = PathCapVertices;
+        lr.numCornerVertices = PathCornerVertices;
         if (c.Body != null) lr.sharedMaterial = c.Body.sharedMaterial; // a sprite material that is always in the build
         paths[c] = lr;
     }
@@ -55,14 +70,14 @@ internal sealed class PlanningMapPreview
             if (c == null || lr == null) continue;
 
             Color col = PlanningUI.RoleColor(c.Role);
-            col.a = c == selected ? 0.95f : 0.45f;
+            col.a = c == selected ? SelectedPathAlpha : OtherPathAlpha;
             lr.startColor = lr.endColor = col;
-            lr.widthMultiplier = c == selected ? 0.1f : 0.06f;
+            lr.widthMultiplier = c == selected ? SelectedPathWidth : OtherPathWidth;
 
             var points = new List<Vector3>();
             float end = c.PlanEndTime;
-            for (float t = 0f; t <= end + 0.001f; t += 0.1f) points.Add(map.DocToWorld(c.PositionAt(t)));
-            if (points.Count < 2) points.Clear();
+            for (float t = 0f; t <= end + TimeTolerance; t += PathStep) points.Add(map.DocToWorld(c.PositionAt(t)));
+            if (points.Count < MinPathPoints) points.Clear();
             lr.positionCount = points.Count;
             lr.SetPositions(points.ToArray());
         }
@@ -80,11 +95,11 @@ internal sealed class PlanningMapPreview
 
     void DrawPatrolLeg(Vector2 a, Vector2 b)
     {
-        int dots = Mathf.CeilToInt(Vector2.Distance(a, b) / 0.3f);
+        int dots = Mathf.CeilToInt(Vector2.Distance(a, b) / PatrolDotSpacing);
         for (int i = 0; i < dots; i++)
         {
-            SpriteRenderer dot = NewMarker("Patrol dot", map.DocToWorld(Vector2.Lerp(a, b, i / (float)dots)), 0.12f);
-            dot.color = new Color(0.3f, 0.55f, 1f, 0.8f);
+            SpriteRenderer dot = NewMarker("Patrol dot", map.DocToWorld(Vector2.Lerp(a, b, i / (float)dots)), PatrolDotSize);
+            dot.color = PatrolDotColor;
             dot.enabled = true;
         }
     }
@@ -95,10 +110,10 @@ internal sealed class PlanningMapPreview
         for (int y = 0; y < map.Height; y++)
             for (int x = 0; x < map.Width; x++)
                 if (map.IsWalkable(new Vector2Int(x, y)))
-                    cellMarkers.Add(NewMarker("Cell marker", map.DocToWorld(new Vector2(x, y)), 0.86f));
+                    cellMarkers.Add(NewMarker("Cell marker", map.DocToWorld(new Vector2(x, y)), CellMarkerSize));
 
         foreach (SecurityCamera cam in spawner.Cameras)
-            cameraMarkers.Add(NewMarker("Camera marker", cam.transform.position, 1f));
+            cameraMarkers.Add(NewMarker("Camera marker", cam.transform.position, CameraMarkerSize));
     }
 
     SpriteRenderer NewMarker(string name, Vector3 position, float size)
@@ -107,7 +122,7 @@ internal sealed class PlanningMapPreview
         sr.transform.SetParent(root, false);
         sr.transform.position = position;
         sr.sprite = map.WallLineSprite; // any plain white square
-        sr.sortingOrder = 1;
+        sr.sortingOrder = MarkerSortingOrder;
         Vector2 s = sr.sprite != null ? (Vector2)sr.sprite.bounds.size : Vector2.one;
         sr.transform.localScale = new Vector3(size / s.x, size / s.y, 1f);
         sr.enabled = false;

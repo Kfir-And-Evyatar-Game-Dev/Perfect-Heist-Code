@@ -7,6 +7,22 @@ using UnityEngine.UI;
 /// </summary>
 public class MainMenuScreen : MonoBehaviour
 {
+    // Layout, in pixels at the 1920x1080 reference resolution.
+    const int TitleFontSize = 120, TaglineFontSize = 42, ChooseFontSize = 40, StoryFontSize = 30, CreditFontSize = 28, BannerFontSize = 34;
+    const float TitleY = -60f, TaglineY = -210f, ChooseY = -310f, LevelRowY = -110f, CreditY = 30f, BannerY = 90f;
+    const float WideText = 1600f;
+    static readonly Vector2 TitleSize = new Vector2(WideText, 150f), LineSize = new Vector2(WideText, 60f);
+    static readonly Vector2 LevelRowSize = new Vector2(1700f, 460f), CreditSize = new Vector2(1200f, 40f), BannerSize = new Vector2(1700f, 50f);
+    const float LevelSpacing = 40f;
+    const float StoryEdge = 30f;
+    static readonly Vector2 StoryButtonSize = new Vector2(180f, 70f);
+
+    // Level cards.
+    const float ArtTop = 40f, LevelNameY = -240f, LevelSubtitleY = -305f, BadgeBottom = 26f;
+    static readonly Vector2 ArtSize = new Vector2(200f, 180f), LevelNameSize = new Vector2(380f, 60f), LevelSubtitleSize = new Vector2(340f, 80f);
+    static readonly Vector2 BadgeSize = new Vector2(260f, 56f);
+    const int LevelNameFontSize = 44, LevelSubtitleFontSize = 28, BadgeFontSize = 28;
+
     Text eventBanner;
 
     void Start() => Build(GameManager.Ensure());
@@ -18,19 +34,19 @@ public class MainMenuScreen : MonoBehaviour
         Image bg = UIKit.NewImage("Background", canvas, UIKit.Background);
         UIKit.Stretch(bg.rectTransform);
 
-        Text title = UIKit.NewText(canvas, "PERFECT HEIST", 120, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(1600, 150));
+        Text title = UIKit.NewText(canvas, "PERFECT HEIST", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
+        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, TitleY), TitleSize);
 
-        Text sub = UIKit.NewText(canvas, "Plan it.  Run it.  Get away clean.", 42, TextAnchor.MiddleCenter, UIKit.Muted);
-        UIKit.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -210), new Vector2(1600, 60));
+        Text sub = UIKit.NewText(canvas, "Plan it.  Run it.  Get away clean.", TaglineFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
+        UIKit.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, TaglineY), LineSize);
 
-        Text choose = UIKit.NewText(canvas, "Choose a heist", 40, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        UIKit.Place(choose.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -310), new Vector2(1600, 60));
+        Text choose = UIKit.NewText(canvas, "Choose a heist", ChooseFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
+        UIKit.Place(choose.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, ChooseY), LineSize);
 
         RectTransform row = UIKit.NewRect("Heists", canvas);
-        UIKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -110), new Vector2(1700, 460));
+        UIKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, LevelRowY), LevelRowSize);
         var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 40;
+        layout.spacing = LevelSpacing;
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = layout.childControlHeight = true;
         layout.childForceExpandWidth = layout.childForceExpandHeight = true;
@@ -42,15 +58,15 @@ public class MainMenuScreen : MonoBehaviour
         }
 
         // Plays the opening story again.
-        Button story = UIKit.NewButton(canvas, "Story", gm.PlayOpening, UIKit.ButtonColor, 30);
-        UIKit.Place((RectTransform)story.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30, -30), new Vector2(180, 70));
+        Button story = UIKit.NewButton(canvas, "Story", gm.PlayOpening, UIKit.ButtonColor, StoryFontSize);
+        UIKit.Place((RectTransform)story.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(StoryEdge, -StoryEdge), StoryButtonSize);
 
-        Text credit = UIKit.NewText(canvas, "Kfir Nizri & Evyatar Aharon", 28, TextAnchor.MiddleCenter, UIKit.Muted);
-        UIKit.Place(credit.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 30), new Vector2(1200, 40));
+        Text credit = UIKit.NewText(canvas, "Kfir Nizri & Evyatar Aharon", CreditFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
+        UIKit.Place(credit.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, CreditY), CreditSize);
 
         // Live Ops banner: filled in when the live config finishes downloading.
-        eventBanner = UIKit.NewText(canvas, "", 34, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(eventBanner.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 90), new Vector2(1700, 50));
+        eventBanner = UIKit.NewText(canvas, "", BannerFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
+        UIKit.Place(eventBanner.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, BannerY), BannerSize);
         ShowLiveEvent();
         if (!LiveConfigLoader.IsLoaded) LiveConfigLoader.Loaded += ShowLiveEvent;
     }
@@ -70,21 +86,21 @@ public class MainMenuScreen : MonoBehaviour
         RectTransform rt = card.rectTransform;
 
         Image art = UIKit.NewSprite("Icon", rt, icon, Color.white);
-        UIKit.Place(art.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(200, 180));
+        UIKit.Place(art.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -ArtTop), ArtSize);
 
-        Text name = UIKit.NewText(rt, level.title, 44, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        UIKit.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -240), new Vector2(380, 60));
+        Text name = UIKit.NewText(rt, level.title, LevelNameFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
+        UIKit.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, LevelNameY), LevelNameSize);
 
-        Text sub = UIKit.NewText(rt, level.subtitle, 28, TextAnchor.UpperCenter, UIKit.Muted);
-        UIKit.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -305), new Vector2(340, 80));
+        Text sub = UIKit.NewText(rt, level.subtitle, LevelSubtitleFontSize, TextAnchor.UpperCenter, UIKit.Muted);
+        UIKit.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, LevelSubtitleY), LevelSubtitleSize);
 
         if (level.isTutorial)
         {
             string badge = gm.TutorialCompleted ? "COMPLETED" : "START HERE";
             Image badgeBg = UIKit.NewImage("Tutorial badge", rt, gm.TutorialCompleted ? UIKit.Green : UIKit.ButtonColor);
             badgeBg.raycastTarget = false;
-            UIKit.Place(badgeBg.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(260, 56));
-            UIKit.NewText(badgeBg.rectTransform, badge, 28, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
+            UIKit.Place(badgeBg.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, BadgeBottom), BadgeSize);
+            UIKit.NewText(badgeBg.rectTransform, badge, BadgeFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
         }
 
         var button = card.gameObject.AddComponent<Button>();

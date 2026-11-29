@@ -9,6 +9,9 @@ public enum FacingView { Front, Back, Side }
 /// </summary>
 public static class WalkMath
 {
+    const float AlmostBackwards = 179f, Backwards = 180f;
+    const float WalkFrames = 2f;                // frames 1 and 2 take turns
+
     /// <summary>
     /// The picture to show for a facing direction. Side pictures face right, so
     /// <paramref name="flip"/> is true when the character looks left.
@@ -33,7 +36,7 @@ public static class WalkMath
     {
         if (from == Vector2.zero || to == Vector2.zero) return to;
         float angle = Vector2.SignedAngle(from, to);
-        if (Mathf.Abs(angle) > 179f) angle = 180f;
+        if (Mathf.Abs(angle) > AlmostBackwards) angle = Backwards; // always turn the same way round
         float a = angle * Mathf.Clamp01(progress) * Mathf.Deg2Rad;
         Vector2 f = from.normalized;
         return new Vector2(f.x * Mathf.Cos(a) - f.y * Mathf.Sin(a), f.x * Mathf.Sin(a) + f.y * Mathf.Cos(a));
@@ -43,6 +46,6 @@ public static class WalkMath
     public static int Frame(bool moving, float time, float stepsPerSecond)
     {
         if (!moving) return 0;
-        return 1 + (int)Mathf.Repeat(Mathf.Floor(time * stepsPerSecond), 2f);
+        return 1 + (int)Mathf.Repeat(Mathf.Floor(time * stepsPerSecond), WalkFrames);
     }
 }

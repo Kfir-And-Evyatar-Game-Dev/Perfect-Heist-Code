@@ -9,6 +9,13 @@ using UnityEngine;
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class VisionCone : MonoBehaviour
 {
+    /// <summary>Sorting order of the cones: above the floor, under the characters.</summary>
+    public const int SortingOrder = 2;
+    const int MinRays = 8;
+    const float DegreesPerRay = 2f;
+    const float FullCircle = 359.9f;            // a little under 360, against rounding
+    const float EdgeFade = 0.55f;               // the cone is lighter toward its edge
+
     MapBuilder map;
     Func<Vector2> origin;    // document coordinates
     Func<Vector2> facing;    // document direction (y down); ignored for a full circle
@@ -29,7 +36,7 @@ public class VisionCone : MonoBehaviour
         cone.facing = facing;
         cone.radius = radius;
         cone.angle = angle;
-        cone.rays = Mathf.Max(8, Mathf.CeilToInt(angle / 2f)); // a ray every 2 degrees
+        cone.rays = Mathf.Max(MinRays, Mathf.CeilToInt(angle / DegreesPerRay));
         cone.mesh = new Mesh { name = name };
         cone.mesh.MarkDynamic();
         go.GetComponent<MeshFilter>().sharedMesh = cone.mesh;
@@ -51,7 +58,7 @@ public class VisionCone : MonoBehaviour
         if (map == null || origin == null) return;
 
         Vector2 o = origin();
-        bool full = angle >= 359.9f;
+        bool full = angle >= FullCircle;
         float startDeg = 0f;
         if (!full)
         {
@@ -71,7 +78,7 @@ public class VisionCone : MonoBehaviour
             var dir = new Vector2(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad));
             float dist = map.RayDistance(o, dir, radius);
             vertices[i + 1] = map.DocToWorld(o + dir * dist);
-            colors[i + 1] = new Color(color.r, color.g, color.b, color.a * 0.55f); // fade toward the edge
+            colors[i + 1] = new Color(color.r, color.g, color.b, color.a * EdgeFade);
         }
 
         int tris = full ? count : count - 1;

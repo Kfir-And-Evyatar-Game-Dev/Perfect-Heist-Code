@@ -5,11 +5,13 @@ using UnityEngine;
 [CustomEditor(typeof(MapBuilder))]
 public class MapBuilderEditor : Editor
 {
+    const float ButtonHeight = 30f;
+
     public override void OnInspectorGUI()
     {
         DrawDefaultInspector();
         EditorGUILayout.Space();
-        if (GUILayout.Button("Build Map", GUILayout.Height(30)))
+        if (GUILayout.Button("Build Map", GUILayout.Height(ButtonHeight)))
             ((MapBuilder)target).BuildMap();
     }
 }

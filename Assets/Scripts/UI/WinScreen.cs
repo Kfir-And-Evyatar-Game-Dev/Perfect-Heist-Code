@@ -7,6 +7,12 @@ using UnityEngine.UI;
 /// </summary>
 public class WinScreen : MonoBehaviour
 {
+    // Layout, in pixels at the 1920x1080 reference resolution.
+    const float DiamondY = -60f, TitleY = -310f, StatsY = -470f, ButtonsY = 80f, ButtonGap = 20f;
+    static readonly Vector2 DiamondSize = new Vector2(260f, 230f), TitleSize = new Vector2(1600f, 150f);
+    static readonly Vector2 StatsSize = new Vector2(1500f, 300f), ButtonSize = new Vector2(360f, 110f);
+    const int TitleFontSize = 120, StatsFontSize = 44, ButtonFontSize = 40;
+
     void Start()
     {
         GameManager gm = GameManager.Ensure();
@@ -16,10 +22,10 @@ public class WinScreen : MonoBehaviour
         UIKit.Stretch(bg.rectTransform);
 
         Image diamond = UIKit.NewSprite("Diamond", canvas, Resources.Load<Sprite>("Portraits/Diamond"), Color.white);
-        UIKit.Place(diamond.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(260, 230));
+        UIKit.Place(diamond.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, DiamondY), DiamondSize);
 
-        Text title = UIKit.NewText(canvas, "HEIST COMPLETE!", 120, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -310), new Vector2(1600, 150));
+        Text title = UIKit.NewText(canvas, "HEIST COMPLETE!", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
+        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, TitleY), TitleSize);
 
         string level = gm.CurrentLevel != null ? gm.CurrentLevel.title : "Heist";
         string extra = gm.CurrentLevel != null && gm.CurrentLevel.isTutorial
@@ -27,13 +33,13 @@ public class WinScreen : MonoBehaviour
             : "Clean getaway!";
         Text stats = UIKit.NewText(canvas,
             $"{level}\nRun time: {gm.LastRunTime:0.0} seconds\nAttempts: {Mathf.Max(1, gm.Attempts)}\n\n{extra}",
-            44, TextAnchor.UpperCenter, Color.white);
-        UIKit.Place(stats.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -470), new Vector2(1500, 300));
+            StatsFontSize, TextAnchor.UpperCenter, Color.white);
+        UIKit.Place(stats.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, StatsY), StatsSize);
 
-        Button home = UIKit.NewButton(canvas, "Home", () => gm.GoHome(), null, 40);
-        UIKit.Place((RectTransform)home.transform, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(-20, 80), new Vector2(360, 110));
+        Button home = UIKit.NewButton(canvas, "Home", () => gm.GoHome(), null, ButtonFontSize);
+        UIKit.Place((RectTransform)home.transform, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(-ButtonGap, ButtonsY), ButtonSize);
 
-        Button again = UIKit.NewButton(canvas, "Play again", () => gm.ChooseLevel(gm.CurrentLevel), UIKit.Green, 40);
-        UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(20, 80), new Vector2(360, 110));
+        Button again = UIKit.NewButton(canvas, "Play again", () => gm.ChooseLevel(gm.CurrentLevel), UIKit.Green, ButtonFontSize);
+        UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(ButtonGap, ButtonsY), ButtonSize);
     }
 }

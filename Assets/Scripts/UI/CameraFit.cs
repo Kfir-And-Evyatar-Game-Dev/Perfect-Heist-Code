@@ -11,6 +11,8 @@ using UnityEngine;
 [RequireComponent(typeof(Camera))]
 public class CameraFit : MonoBehaviour
 {
+    const float MinFreeScreen = 0.2f;           // the map always gets at least this part of the screen
+
     [SerializeField] MapBuilder map;
 
     [Tooltip("Empty space around the map, in cells.")]
@@ -58,7 +60,7 @@ public class CameraFit : MonoBehaviour
         if (map == null) return;
         EnsurePanZoom();
 
-        float free = Mathf.Max(0.2f, 1f - topFraction - bottomFraction);
+        float free = Mathf.Max(MinFreeScreen, 1f - topFraction - bottomFraction);
         float width = map.Width + margin * 2f;
         float height = map.Height + margin * 2f;
 

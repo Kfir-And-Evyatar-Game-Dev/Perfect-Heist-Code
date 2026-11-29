@@ -10,6 +10,9 @@ using UnityEngine;
 [RequireComponent(typeof(Camera))]
 public class CameraPanZoom : MonoBehaviour
 {
+    const float ZoomTolerance = 1.001f;         // zoom just above 1 still counts as the whole map
+    const int PinchFingers = 2;
+
     [Tooltip("How close the player can zoom in (1 = whole map, 3 = three times closer).")]
     [SerializeField, Min(1f)] float maxZoom = 6f;
 
@@ -25,7 +28,7 @@ public class CameraPanZoom : MonoBehaviour
     /// <summary>How far the view is moved from the whole-map position, in world units.</summary>
     public Vector2 Pan { get; private set; }
 
-    public bool IsZoomed => Zoom > 1.001f;
+    public bool IsZoomed => Zoom > ZoomTolerance;
 
     readonly Dictionary<int, Vector2> pointers = new Dictionary<int, Vector2>();
     Camera cam;
@@ -51,7 +54,7 @@ public class CameraPanZoom : MonoBehaviour
     {
         if (!pointers.TryGetValue(pointerId, out Vector2 previous)) previous = screenPos;
 
-        if (pointers.Count >= 2)
+        if (pointers.Count >= PinchFingers)
         {
             // Pinch: zoom by how much the distance between the two fingers changed.
             Vector2 other = OtherPointer(pointerId);

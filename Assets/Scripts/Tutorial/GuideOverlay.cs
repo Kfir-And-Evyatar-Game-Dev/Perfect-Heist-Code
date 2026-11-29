@@ -11,10 +11,30 @@ public class GuideOverlay : MonoBehaviour
 {
     const float Padding = 12f;
     const float HaloWidth = 7f;
+    const int Sides = 4;                        // dark panels and halo bars: below, above, left, right
+    const int OverlaySortOrder = 100;           // above every other screen
+    const float DimAlpha = 0.6f;
+    const int ArrowFontSize = 80;
+    static readonly Vector2 ArrowSize = new Vector2(100f, 100f);
+    static readonly Color BubbleColor = new Color(0.98f, 0.97f, 0.92f);
+    static readonly Color BubbleTextColor = new Color(0.1f, 0.1f, 0.12f);
+    static readonly Color HintColor = new Color(1f, 0.55f, 0.4f);
+    const int BubbleFontSize = 38, HintFontSize = 30, SkipFontSize = 28;
+    const float BubbleTextSide = 36f, BubbleTextTopBottom = 20f;
+    const float BubbleTextRightWithButton = 290f; // room for the "Got it" button
+    static readonly Vector2 HintPos = new Vector2(0f, -8f), HintSize = new Vector2(1000f, 40f);
+    const float ButtonEdge = 24f, GotItBottom = 20f;
+    static readonly Vector2 GotItSize = new Vector2(240f, 80f), SkipSize = new Vector2(260f, 64f);
+    const float HintSeconds = 1.8f;
+    const float PulseMin = 0.55f, PulseRange = 0.45f, PulseSpeed = 6f;
+    const float BobSpeed = 4f, BobHeight = 18f;
+    const float ArrowRoomNeeded = 120f, ArrowGap = 55f;
+    const float BubbleHeight = 190f, BubbleWidth = 1250f;
+    const float BubbleTopGap = 40f, BubbleBottomGap = 60f;
 
     RectTransform root;
-    readonly Image[] dims = new Image[4];
-    readonly Image[] halo = new Image[4];
+    readonly Image[] dims = new Image[Sides];
+    readonly Image[] halo = new Image[Sides];
     Text arrow;
     RectTransform bubble;
     Text bubbleText, hintText;
@@ -32,7 +52,7 @@ public class GuideOverlay : MonoBehaviour
 
     public static GuideOverlay Create()
     {
-        Canvas canvas = UIKit.CreateCanvas("Guide Overlay", 100); // above every other screen
+        Canvas canvas = UIKit.CreateCanvas("Guide Overlay", OverlaySortOrder);
         var overlay = canvas.gameObject.AddComponent<GuideOverlay>();
         overlay.Build(canvas.transform);
         overlay.Hide();
@@ -46,37 +66,37 @@ public class GuideOverlay : MonoBehaviour
         UIKit.Stretch(root);
         root.gameObject.AddComponent<GuideBlocker>().overlay = this;
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < Sides; i++)
         {
-            dims[i] = UIKit.NewImage("Dim", root, new Color(0, 0, 0, 0.6f));
+            dims[i] = UIKit.NewImage("Dim", root, new Color(0, 0, 0, DimAlpha));
             dims[i].raycastTarget = false;
             Pivot0(dims[i].rectTransform);
         }
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < Sides; i++)
         {
             halo[i] = UIKit.NewImage("Halo", root, UIKit.Gold);
             halo[i].raycastTarget = false;
             Pivot0(halo[i].rectTransform);
         }
 
-        arrow = UIKit.NewText(root, "▼", 80, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
+        arrow = UIKit.NewText(root, "▼", ArrowFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
         Pivot0(arrow.rectTransform);
         arrow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        arrow.rectTransform.sizeDelta = new Vector2(100, 100);
+        arrow.rectTransform.sizeDelta = ArrowSize;
 
-        Image b = UIKit.NewImage("Bubble", root, new Color(0.98f, 0.97f, 0.92f));
+        Image b = UIKit.NewImage("Bubble", root, BubbleColor);
         bubble = b.rectTransform;
-        bubbleText = UIKit.NewText(bubble, "", 38, TextAnchor.MiddleLeft, new Color(0.1f, 0.1f, 0.12f));
-        UIKit.Stretch(bubbleText.rectTransform, 36, 20, 36, 20);
-        hintText = UIKit.NewText(bubble, "", 30, TextAnchor.UpperCenter, new Color(1f, 0.55f, 0.4f), FontStyle.Bold);
-        UIKit.Place(hintText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0, -8), new Vector2(1000, 40));
+        bubbleText = UIKit.NewText(bubble, "", BubbleFontSize, TextAnchor.MiddleLeft, BubbleTextColor);
+        UIKit.Stretch(bubbleText.rectTransform, BubbleTextSide, BubbleTextTopBottom, BubbleTextSide, BubbleTextTopBottom);
+        hintText = UIKit.NewText(bubble, "", HintFontSize, TextAnchor.UpperCenter, HintColor, FontStyle.Bold);
+        UIKit.Place(hintText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), HintPos, HintSize);
 
         bubbleButton = UIKit.NewButton(bubble, "Got it", () => onBubbleButton?.Invoke(), UIKit.Green);
-        UIKit.Place((RectTransform)bubbleButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24, 20), new Vector2(240, 80));
+        UIKit.Place((RectTransform)bubbleButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-ButtonEdge, GotItBottom), GotItSize);
 
         // Drawn above the dimmed screen, so it can always be tapped.
-        Button skipButton = UIKit.NewButton(root, "Skip tutorial", () => onSkip?.Invoke(), UIKit.ButtonColor, 28);
-        UIKit.Place((RectTransform)skipButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24, 24), new Vector2(260, 64));
+        Button skipButton = UIKit.NewButton(root, "Skip tutorial", () => onSkip?.Invoke(), UIKit.ButtonColor, SkipFontSize);
+        UIKit.Place((RectTransform)skipButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(ButtonEdge, ButtonEdge), SkipSize);
     }
 
     public void SetSkipAction(Action skip) => onSkip = skip;
@@ -138,7 +158,7 @@ public class GuideOverlay : MonoBehaviour
     public void WrongTap()
     {
         hintText.text = "Not there - tap the glowing spot!";
-        hintUntil = Time.unscaledTime + 1.8f;
+        hintUntil = Time.unscaledTime + HintSeconds;
     }
 
     // ------------------------------------------------------------------ layout every frame
@@ -168,8 +188,8 @@ public class GuideOverlay : MonoBehaviour
 
         // Pulsing halo and bouncing arrow.
         bool show = holeSource != null;
-        float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 6f);
-        for (int i = 0; i < 4; i++)
+        float pulse = PulseMin + PulseRange * Mathf.Sin(Time.unscaledTime * PulseSpeed);
+        for (int i = 0; i < Sides; i++)
         {
             halo[i].enabled = show;
             halo[i].color = new Color(UIKit.Gold.r, UIKit.Gold.g, UIKit.Gold.b, pulse);
@@ -187,21 +207,21 @@ public class GuideOverlay : MonoBehaviour
         bool targetLow = hole.center.y < r.center.y;
         if (show)
         {
-            float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)) * 18f;
-            bool arrowBelow = hole.yMax + 120 > r.yMax; // no room above: point up from below
+            float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * BobSpeed)) * BobHeight;
+            bool arrowBelow = hole.yMax + ArrowRoomNeeded > r.yMax; // no room above: point up from below
             arrow.text = arrowBelow ? "▲" : "▼";
-            float y = arrowBelow ? hole.yMin - 55 - bob : hole.yMax + 55 + bob;
+            float y = arrowBelow ? hole.yMin - ArrowGap - bob : hole.yMax + ArrowGap + bob;
             arrow.rectTransform.anchoredPosition = new Vector2(hole.center.x, y);
         }
 
         // Speech bubble on the half of the screen away from the target.
-        float bubbleH = 190f;
+        float bubbleH = BubbleHeight;
         bubble.anchorMin = bubble.anchorMax = new Vector2(0.5f, 0.5f);
         bubble.pivot = new Vector2(0.5f, 0.5f);
-        bubble.sizeDelta = new Vector2(1250, bubbleH);
-        float by = show ? (targetLow ? r.yMax - bubbleH / 2 - 40 : r.yMin + bubbleH / 2 + 60) : r.center.y;
+        bubble.sizeDelta = new Vector2(BubbleWidth, bubbleH);
+        float by = show ? (targetLow ? r.yMax - bubbleH / 2 - BubbleTopGap : r.yMin + bubbleH / 2 + BubbleBottomGap) : r.center.y;
         bubble.anchoredPosition = new Vector2(r.center.x, by);
-        bubbleText.rectTransform.offsetMax = new Vector2(bubbleButton.gameObject.activeSelf ? -290 : -36, -20);
+        bubbleText.rectTransform.offsetMax = new Vector2(bubbleButton.gameObject.activeSelf ? -BubbleTextRightWithButton : -BubbleTextSide, -BubbleTextTopBottom);
 
         if (hintText.text.Length > 0 && Time.unscaledTime > hintUntil) hintText.text = "";
     }

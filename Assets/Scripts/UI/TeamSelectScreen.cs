@@ -10,6 +10,38 @@ using UnityEngine.UI;
 /// </summary>
 public class TeamSelectScreen : MonoBehaviour
 {
+    // Layout, in pixels at the 1920x1080 reference resolution.
+    const float Edge = 40f;                    // gap from the screen and window edges
+    const float BottomEdge = 50f, WideEdge = 80f;
+    static readonly Vector2 BackButtonSize = new Vector2(220f, 80f);
+    const int TitleFontSize = 80, SubtitleFontSize = 34, CrewFontSize = 40, StartFontSize = 38;
+    static readonly Vector2 TitleSize = new Vector2(1200f, 110f);
+    const float SubtitleY = -160f;
+    static readonly Vector2 SubtitleSize = new Vector2(1700f, 60f);
+    const float CardRowY = 20f, CardSpacing = 30f;
+    static readonly Vector2 CardRowSize = new Vector2(1760f, 520f);
+    static readonly Vector2 CrewTextSize = new Vector2(600f, 90f), StartButtonSize = new Vector2(420f, 100f);
+
+    // Character cards.
+    const float CardPortraitTop = 30f, CardNameBottom = 40f, BadgeTop = 20f;
+    static readonly Vector2 CardPortraitSize = new Vector2(240f, 300f), CardNameSize = new Vector2(320f, 120f), BadgeSize = new Vector2(200f, 50f);
+    const int CardNameFontSize = 40, BadgeFontSize = 28;
+    static readonly Color LockedCardColor = new Color(0.11f, 0.12f, 0.16f);
+    static readonly Color LockedPortraitColor = new Color(0.06f, 0.06f, 0.08f);
+
+    // Character info window.
+    const float InfoShade = 0.6f;
+    static readonly Vector2 InfoSize = new Vector2(1100f, 560f);
+    static readonly Vector2 InfoPortraitPos = new Vector2(50f, 20f), InfoPortraitSize = new Vector2(320f, 420f);
+    static readonly Color LockedInfoPortraitColor = new Color(0.08f, 0.08f, 0.1f);
+    const float InfoTextX = 420f;              // text column right of the portrait
+    const float InfoTextWidth = 640f;
+    const float InfoNameY = -40f, InfoTaglineY = -125f, InfoSkillsY = -195f, InfoAbilitiesY = -250f, InfoNoteY = 130f;
+    const float InfoNameHeight = 80f, InfoLineHeight = 50f, InfoAbilitiesHeight = 160f;
+    const int InfoNameFontSize = 64, InfoTaglineFontSize = 32, InfoSkillsFontSize = 34, InfoNoteFontSize = 30, AddFontSize = 36;
+    static readonly Color InfoNoteColor = new Color(1f, 0.6f, 0.4f);
+    static readonly Vector2 AddButtonSize = new Vector2(380f, 90f), CloseButtonSize = new Vector2(200f, 90f);
+
     [Header("Tutorial briefing")]
     [SerializeField, TextArea(2, 5)]
     string storyBrief = "Sophie Alvarez was framed for stealing Heysterport's diamond. " +
@@ -51,7 +83,7 @@ public class TeamSelectScreen : MonoBehaviour
         Sprite portrait = CharacterCatalog.Portrait(info);
         bool available = level.Allows(info.role);
         popupPortrait.sprite = portrait;
-        popupPortrait.color = available ? Color.white : new Color(0.08f, 0.08f, 0.1f);
+        popupPortrait.color = available ? Color.white : LockedInfoPortraitColor;
         popupName.text = info.name;
         popupTagline.text = info.tagline;
         popupAbilities.text = "• " + info.abilities[0] + "\n• " + info.abilities[1];
@@ -124,30 +156,30 @@ public class TeamSelectScreen : MonoBehaviour
         UIKit.Stretch(bg.rectTransform);
 
         Button back = UIKit.NewButton(canvas, "< Home", () => gm.GoHome());
-        UIKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40, -40), new Vector2(220, 80));
+        UIKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Edge, -Edge), BackButtonSize);
 
-        Text title = UIKit.NewText(canvas, "Choose your crew", 80, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(1200, 110));
+        Text title = UIKit.NewText(canvas, "Choose your crew", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
+        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -Edge), TitleSize);
 
         Text sub = UIKit.NewText(canvas, $"{level.title}: this heist needs {level.teamSize} crew members. Tap a character to see their skills.",
-                                 34, TextAnchor.MiddleCenter, UIKit.Muted);
-        UIKit.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(1700, 60));
+                                 SubtitleFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
+        UIKit.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, SubtitleY), SubtitleSize);
 
         RectTransform row = UIKit.NewRect("Characters", canvas);
-        UIKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(1760, 520));
+        UIKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, CardRowY), CardRowSize);
         var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 30;
+        layout.spacing = CardSpacing;
         layout.childControlWidth = layout.childControlHeight = true;
         layout.childForceExpandWidth = layout.childForceExpandHeight = true;
 
         foreach (CharacterInfo info in CharacterCatalog.All) BuildCard(row, info);
 
         // Bottom bar: crew count and start button.
-        crewText = UIKit.NewText(canvas, "", 40, TextAnchor.MiddleLeft, Color.white, FontStyle.Bold);
-        UIKit.Place(crewText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(80, 50), new Vector2(600, 90));
+        crewText = UIKit.NewText(canvas, "", CrewFontSize, TextAnchor.MiddleLeft, Color.white, FontStyle.Bold);
+        UIKit.Place(crewText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(WideEdge, BottomEdge), CrewTextSize);
 
-        startButton = UIKit.NewButton(canvas, "Start planning  >", () => gm.StartPlanning(crew), UIKit.Green, 38);
-        UIKit.Place((RectTransform)startButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-80, 50), new Vector2(420, 100));
+        startButton = UIKit.NewButton(canvas, "Start planning  >", () => gm.StartPlanning(crew), UIKit.Green, StartFontSize);
+        UIKit.Place((RectTransform)startButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-WideEdge, BottomEdge), StartButtonSize);
 
         BuildPopup(canvas);
     }
@@ -155,22 +187,22 @@ public class TeamSelectScreen : MonoBehaviour
     void BuildCard(Transform parent, CharacterInfo info)
     {
         bool available = level.Allows(info.role);
-        Image card = UIKit.NewImage(info.name, parent, available ? UIKit.Card : new Color(0.11f, 0.12f, 0.16f));
+        Image card = UIKit.NewImage(info.name, parent, available ? UIKit.Card : LockedCardColor);
         RectTransform rt = card.rectTransform;
         cards[info.role] = rt;
 
         Image portrait = UIKit.NewSprite("Portrait", rt, CharacterCatalog.Portrait(info),
-                                         available ? Color.white : new Color(0.06f, 0.06f, 0.08f));
-        UIKit.Place(portrait.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(240, 300));
+                                         available ? Color.white : LockedPortraitColor);
+        UIKit.Place(portrait.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -CardPortraitTop), CardPortraitSize);
 
-        Text name = UIKit.NewText(rt, available ? info.name : info.name + "\n(locked)", 40, TextAnchor.UpperCenter,
+        Text name = UIKit.NewText(rt, available ? info.name : info.name + "\n(locked)", CardNameFontSize, TextAnchor.UpperCenter,
                                   available ? Color.white : UIKit.Muted, FontStyle.Bold);
-        UIKit.Place(name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(320, 120));
+        UIKit.Place(name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, CardNameBottom), CardNameSize);
 
         Image badge = UIKit.NewImage("In crew", rt, UIKit.Green);
         badge.raycastTarget = false;
-        UIKit.Place(badge.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(200, 50));
-        UIKit.NewText(badge.rectTransform, "IN CREW", 28, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
+        UIKit.Place(badge.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0, -BadgeTop), BadgeSize);
+        UIKit.NewText(badge.rectTransform, "IN CREW", BadgeFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
         inCrewBadges[info.role] = badge.gameObject;
 
         var button = card.gameObject.AddComponent<Button>();
@@ -180,39 +212,39 @@ public class TeamSelectScreen : MonoBehaviour
     void BuildPopup(Transform canvas)
     {
         // A dark backdrop that closes the window when tapped outside it.
-        Image shade = UIKit.NewImage("Info Window", canvas, new Color(0, 0, 0, 0.6f));
+        Image shade = UIKit.NewImage("Info Window", canvas, new Color(0, 0, 0, InfoShade));
         UIKit.Stretch(shade.rectTransform);
         shade.gameObject.AddComponent<Button>().onClick.AddListener(() => popup.SetActive(false));
         popup = shade.gameObject;
 
         Image panel = UIKit.NewImage("Panel", shade.rectTransform, UIKit.Panel);
         RectTransform prt = panel.rectTransform;
-        UIKit.Place(prt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100, 560));
+        UIKit.Place(prt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, InfoSize);
         panel.gameObject.AddComponent<Button>().transition = Selectable.Transition.None; // taps on the panel don't close it
 
         popupPortrait = UIKit.NewSprite("Portrait", prt, null, Color.white);
-        UIKit.Place(popupPortrait.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(50, 20), new Vector2(320, 420));
+        UIKit.Place(popupPortrait.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), InfoPortraitPos, InfoPortraitSize);
 
-        popupName = UIKit.NewText(prt, "", 64, TextAnchor.UpperLeft, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(popupName.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, -40), new Vector2(640, 80));
+        popupName = UIKit.NewText(prt, "", InfoNameFontSize, TextAnchor.UpperLeft, UIKit.Gold, FontStyle.Bold);
+        UIKit.Place(popupName.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(InfoTextX, InfoNameY), new Vector2(InfoTextWidth, InfoNameHeight));
 
-        popupTagline = UIKit.NewText(prt, "", 32, TextAnchor.UpperLeft, UIKit.Muted, FontStyle.Italic);
-        UIKit.Place(popupTagline.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, -125), new Vector2(640, 50));
+        popupTagline = UIKit.NewText(prt, "", InfoTaglineFontSize, TextAnchor.UpperLeft, UIKit.Muted, FontStyle.Italic);
+        UIKit.Place(popupTagline.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(InfoTextX, InfoTaglineY), new Vector2(InfoTextWidth, InfoLineHeight));
 
-        Text skills = UIKit.NewText(prt, "Skills", 34, TextAnchor.UpperLeft, Color.white, FontStyle.Bold);
-        UIKit.Place(skills.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, -195), new Vector2(640, 50));
+        Text skills = UIKit.NewText(prt, "Skills", InfoSkillsFontSize, TextAnchor.UpperLeft, Color.white, FontStyle.Bold);
+        UIKit.Place(skills.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(InfoTextX, InfoSkillsY), new Vector2(InfoTextWidth, InfoLineHeight));
 
-        popupAbilities = UIKit.NewText(prt, "", 34, TextAnchor.UpperLeft, Color.white);
-        UIKit.Place(popupAbilities.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, -250), new Vector2(640, 160));
+        popupAbilities = UIKit.NewText(prt, "", InfoSkillsFontSize, TextAnchor.UpperLeft, Color.white);
+        UIKit.Place(popupAbilities.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(InfoTextX, InfoAbilitiesY), new Vector2(InfoTextWidth, InfoAbilitiesHeight));
 
-        popupNote = UIKit.NewText(prt, "", 30, TextAnchor.MiddleLeft, new Color(1f, 0.6f, 0.4f));
-        UIKit.Place(popupNote.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(420, 130), new Vector2(640, 50));
+        popupNote = UIKit.NewText(prt, "", InfoNoteFontSize, TextAnchor.MiddleLeft, InfoNoteColor);
+        UIKit.Place(popupNote.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(InfoTextX, InfoNoteY), new Vector2(InfoTextWidth, InfoLineHeight));
 
-        addButton = UIKit.NewButton(prt, "Add to crew", ToggleShown, UIKit.Green, 36);
-        UIKit.Place((RectTransform)addButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(420, 40), new Vector2(380, 90));
+        addButton = UIKit.NewButton(prt, "Add to crew", ToggleShown, UIKit.Green, AddFontSize);
+        UIKit.Place((RectTransform)addButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(InfoTextX, Edge), AddButtonSize);
 
         Button close = UIKit.NewButton(prt, "Close", () => popup.SetActive(false));
-        UIKit.Place((RectTransform)close.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40, 40), new Vector2(200, 90));
+        UIKit.Place((RectTransform)close.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-Edge, Edge), CloseButtonSize);
 
         popup.SetActive(false);
     }

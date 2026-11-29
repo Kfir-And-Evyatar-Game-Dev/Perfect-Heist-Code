@@ -7,6 +7,8 @@ using UnityEngine;
 [RequireComponent(typeof(Collider2D))]
 public class ExitZone : MonoBehaviour
 {
+    const int CellsPastEdge = 1;                // the van counts as gone one cell past the map
+
     [Tooltip("Rotation of the parked van. The image points up; -90 turns it to face right, along the street.")]
     [SerializeField] float parkedAngle = -90f;
 
@@ -45,7 +47,7 @@ public class ExitZone : MonoBehaviour
 
     /// <summary>True once the van is past the right edge of the map.</summary>
     public bool HasLeftMap => map != null &&
-        transform.position.x > map.DocToWorld(new Vector2(map.Width + 1, 0)).x;
+        transform.position.x > map.DocToWorld(new Vector2(map.Width + CellsPastEdge, 0)).x;
 
     public void ResetState()
     {

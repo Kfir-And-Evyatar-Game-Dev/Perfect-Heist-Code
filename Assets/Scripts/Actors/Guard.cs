@@ -9,6 +9,12 @@ using UnityEngine;
 /// </summary>
 public class Guard : MonoBehaviour
 {
+    const float MinPeriod = 0.1f;               // seconds, so a zero period never divides by zero
+    const float TurnAngle = 1f;                 // degrees; smaller changes of direction are not a turn
+    const float TurnShareOfWalk = 0.5f;         // turning may take at most half the walking time
+    const float NoDirection = 0.0001f;
+    static readonly Color GizmoColor = new Color(1f, 0.6f, 0f, 0.8f);
+
     [Tooltip("How far the guard sees, in cells.")]
     [SerializeField] float viewDistance = 3f;
 
@@ -74,7 +80,7 @@ public class Guard : MonoBehaviour
         if (sr != null)
         {
             VisionCone cone = VisionCone.Create(name + " view", map, () => DocPos, () => Facing,
-                                                viewDistance, viewAngle, viewColor, sr.sharedMaterial, 2);
+                                                viewDistance, viewAngle, viewColor, sr.sharedMaterial, VisionCone.SortingOrder);
             cone.transform.SetParent(transform.parent, true);
         }
     }
@@ -100,14 +106,14 @@ public class Guard : MonoBehaviour
         for (int i = 0; i + 1 < points.Count; i++)
             if (points[i] != points[i + 1]) legs.Add((points[i], points[i + 1]));
 
-        float period = Mathf.Max(0.1f, route.period);
+        float period = Mathf.Max(MinPeriod, route.period);
         if (legs.Count == 0) return; // stands still: see ShowAt
 
-        float dwell = route.visitStorage ? Mathf.Clamp(route.storageDwell, 0f, period - 0.1f) : 0f;
+        float dwell = route.visitStorage ? Mathf.Clamp(route.storageDwell, 0f, period - MinPeriod) : 0f;
         int turns = 0;
         for (int i = 0; i < legs.Count; i++)
-            if (Vector2.Angle(Dir(legs[i]), Dir(legs[(i + 1) % legs.Count])) > 1f) turns++;
-        float turn = Mathf.Min(turnSeconds, (period - dwell) * 0.5f / Mathf.Max(1, turns));
+            if (Vector2.Angle(Dir(legs[i]), Dir(legs[(i + 1) % legs.Count])) > TurnAngle) turns++;
+        float turn = Mathf.Min(turnSeconds, (period - dwell) * TurnShareOfWalk / Mathf.Max(1, turns));
         float walkTime = period - dwell - turn * turns;
 
         float total = 0f;
@@ -128,7 +134,7 @@ public class Guard : MonoBehaviour
             });
             if (route.visitStorage && leg.to == (Vector2)route.storageCell && dwell > 0f)
                 schedule.Add(new Segment { from = leg.to, to = leg.to, faceFrom = dir, faceTo = dir, duration = dwell });
-            if (Vector2.Angle(dir, next) > 1f)
+            if (Vector2.Angle(dir, next) > TurnAngle)
                 schedule.Add(new Segment { from = leg.to, to = leg.to, faceFrom = dir, faceTo = next, duration = turn });
         }
     }
@@ -148,7 +154,7 @@ public class Guard : MonoBehaviour
         }
         else
         {
-            float phase = Mathf.Repeat(t, Mathf.Max(0.1f, route.period));
+            float phase = Mathf.Repeat(t, Mathf.Max(MinPeriod, route.period));
             Segment s = schedule[schedule.Count - 1];
             foreach (Segment seg in schedule)
             {
@@ -178,14 +184,14 @@ public class Guard : MonoBehaviour
     {
         Vector2 toTarget = target - DocPos;
         if (toTarget.magnitude > viewDistance) return false;
-        if (toTarget.sqrMagnitude > 0.0001f && Vector2.Angle(Facing, toTarget) > viewAngle / 2f) return false;
+        if (toTarget.sqrMagnitude > NoDirection && Vector2.Angle(Facing, toTarget) > viewAngle / 2f) return false;
         return map.HasLineOfSight(DocPos, target);
     }
 
     void OnDrawGizmos()
     {
         // Draws the view cone in the Scene view.
-        Gizmos.color = new Color(1f, 0.6f, 0f, 0.8f);
+        Gizmos.color = GizmoColor;
         Vector3 forward = new Vector3(Facing.x, -Facing.y, 0f);
         Vector3 left = Quaternion.Euler(0, 0, viewAngle / 2f) * forward * viewDistance;
         Vector3 right = Quaternion.Euler(0, 0, -viewAngle / 2f) * forward * viewDistance;
