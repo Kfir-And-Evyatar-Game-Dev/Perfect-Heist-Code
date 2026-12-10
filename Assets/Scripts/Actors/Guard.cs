@@ -88,9 +88,13 @@ public class Guard : MonoBehaviour
     public void AddDistraction(float start, float seconds, Character by, Vector2 lookAt, float approachStart) =>
         distractions.Add(new Distraction { start = start, seconds = seconds, by = by, lookAt = lookAt, noticeFrom = Mathf.Min(approachStart, start) });
 
-    /// <summary>True while this character walks up to the guard or talks to him (he doesn't report her).</summary>
+    /// <summary>
+    /// True from the moment this character starts walking up to the guard to talk: he doesn't
+    /// report her then, nor after the talk (he has met her and thinks she belongs here),
+    /// so she can walk away when he turns back to his patrol. Everyone else he still reports.
+    /// </summary>
     public bool IsDistractedBy(Character c, float t) =>
-        !Alarmed && distractions.Exists(d => d.by == c && t >= d.noticeFrom && t < d.start + d.seconds);
+        !Alarmed && distractions.Exists(d => d.by == c && t >= d.noticeFrom);
 
     /// <summary>True while the guard is talking to the Impostor: he is busy with her and sees no one at all.</summary>
     public bool IsTalking(float t) => !Alarmed && DistractionAt(t).HasValue;
