@@ -284,5 +284,22 @@ public class DistractCommand : Command
     }
 
     public override void ApplyEffects(Character character) =>
-        Guard.AddDistraction(StartTime, seconds, character, StartCell);
+        Guard.AddDistraction(StartTime, seconds, character, StartCell, ApproachStart(character));
+
+    /// <summary>
+    /// When she starts walking up to the guard: the start of the walks and waits right
+    /// before this command. She looks like she belongs, so he doesn't report her on the way.
+    /// </summary>
+    float ApproachStart(Character character)
+    {
+        int i = character.Plan.IndexOf(this);
+        float from = StartTime;
+        for (int k = i - 1; k >= 0; k--)
+        {
+            Command before = character.Plan[k];
+            if (!(before is MoveCommand) && !(before is WaitCommand)) break;
+            from = before.StartTime;
+        }
+        return from;
+    }
 }

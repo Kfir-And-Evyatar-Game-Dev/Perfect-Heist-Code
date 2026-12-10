@@ -74,6 +74,7 @@ public class Guard : MonoBehaviour
     struct Distraction
     {
         public float start, seconds;
+        public float noticeFrom;      // from here on the guard doesn't report her: she is walking up to talk
         public Character by;
         public Vector2 lookAt;
     }
@@ -83,12 +84,13 @@ public class Guard : MonoBehaviour
     public void ClearDistractions() => distractions.Clear();
 
     /// <summary>From <paramref name="start"/> the guard stops for <paramref name="seconds"/> and looks at <paramref name="lookAt"/>.</summary>
-    public void AddDistraction(float start, float seconds, Character by, Vector2 lookAt) =>
-        distractions.Add(new Distraction { start = start, seconds = seconds, by = by, lookAt = lookAt });
+    /// <remarks><paramref name="approachStart"/>: when she starts walking up to him. He doesn't report her from then on.</remarks>
+    public void AddDistraction(float start, float seconds, Character by, Vector2 lookAt, float approachStart) =>
+        distractions.Add(new Distraction { start = start, seconds = seconds, by = by, lookAt = lookAt, noticeFrom = Mathf.Min(approachStart, start) });
 
-    /// <summary>True while this character is talking to the guard (he doesn't report her).</summary>
+    /// <summary>True while this character walks up to the guard or talks to him (he doesn't report her).</summary>
     public bool IsDistractedBy(Character c, float t) =>
-        !Alarmed && distractions.Exists(d => d.by == c && t >= d.start && t < d.start + d.seconds);
+        !Alarmed && distractions.Exists(d => d.by == c && t >= d.noticeFrom && t < d.start + d.seconds);
 
     Distraction? DistractionAt(float t)
     {
