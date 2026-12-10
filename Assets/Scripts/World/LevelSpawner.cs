@@ -37,6 +37,9 @@ public class LevelSpawner : MonoBehaviour
     [Header("Level settings")]
     [Tooltip("The rules of this level: camera radius, alarm timer, ability times (Assets/Settings/Difficulty).")]
     [SerializeField] DifficultySettings difficulty;
+
+    [Tooltip("FOR TESTING ONLY: no cameras and no guards, so the crew can walk straight to the safe. Turn it off before a build.")]
+    [SerializeField] bool securityOffForTesting;
     [SerializeField] List<GuardRoute> guardRoutes = new List<GuardRoute> { new GuardRoute() };
 
     [Header("Team")]
@@ -107,6 +110,7 @@ public class LevelSpawner : MonoBehaviour
                 switch (ch)
                 {
                     case '&':
+                        if (securityOffForTesting) break;
                         SecurityCamera cam = Instantiate(cameraPrefab, pos, Quaternion.identity, transform);
                         cam.Init(map, cell, CameraRadius, clock);
                         cameras.Add(cam);
@@ -115,6 +119,7 @@ public class LevelSpawner : MonoBehaviour
                     case '1':
                     case '2':
                     case '3':
+                        if (securityOffForTesting) break;
                         int number = ch - '0';
                         GuardRoute route = guardRoutes.Find(r => r.guardNumber == number)
                                            ?? new GuardRoute { guardNumber = number, patrolEnd = cell };

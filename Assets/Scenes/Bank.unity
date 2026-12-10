@@ -733,6 +733,7 @@ MonoBehaviour:
   diamondPrefab: {fileID: 5280190267898890107, guid: f71b72cd2f554b447b19f23327e71403, type: 3}
   exitPrefab: {fileID: 5293110766363945661, guid: cec671beb8f942348ba4ac2390840bb4, type: 3}
   difficulty: {fileID: 11400000, guid: f11477acb99a46498b8119eab9eaaab1, type: 2}
+  securityOffForTesting: 1
   guardRoutes:
   - guardNumber: 1
     patrolEnd: {x: 15, y: 6}
@@ -1256,7 +1257,7 @@ MonoBehaviour:
     - {x: 0.1, y: 0.2}
     lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
     lightsBlink: 1
-  - cell: {x: 7, y: 1}
+  - cell: {x: 8, y: 1}
     label: "3"
     color: {r: 0.15, g: 0.3, b: 0.74, a: 1}
     size: {x: 0.92, y: 0.54}
@@ -1271,7 +1272,7 @@ MonoBehaviour:
     lights: []
     lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
     lightsBlink: 1
-  - cell: {x: 8, y: 1}
+  - cell: {x: 9, y: 1}
     label: "9"
     color: {r: 0.15, g: 0.48, b: 0.21, a: 1}
     size: {x: 0.92, y: 0.54}
@@ -1286,7 +1287,7 @@ MonoBehaviour:
     lights: []
     lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
     lightsBlink: 1
-  - cell: {x: 9, y: 1}
+  - cell: {x: 10, y: 1}
     label: "1"
     color: {r: 0.66, g: 0.49, b: 0.07, a: 1}
     size: {x: 0.92, y: 0.54}
@@ -1301,7 +1302,7 @@ MonoBehaviour:
     lights: []
     lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
     lightsBlink: 1
-  - cell: {x: 10, y: 1}
+  - cell: {x: 7, y: 1}
     label: "7"
     color: {r: 0.69, g: 0.15, b: 0.13, a: 1}
     size: {x: 0.92, y: 0.54}
@@ -1317,7 +1318,7 @@ MonoBehaviour:
     lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
     lightsBlink: 1
   - cell: {x: 3, y: 2}
-    label: "<color=#264DBD>Blue</color> 3\n<color=#267A36>Green</color> 9\n<color=#A87D12>Gold</color> 1\n<color=#B02621>Red</color> 7"
+    label: "<color=#B02621>Red</color> 7\n<color=#264DBD>Blue</color> 3\n<color=#267A36>Green</color> 9\n<color=#A87D12>Gold</color> 1"
     color: {r: 0.38, g: 0.2, b: 0.1, a: 1}
     size: {x: 0.92, y: 0.54}
     pulse: 0
