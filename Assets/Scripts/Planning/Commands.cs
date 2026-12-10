@@ -418,6 +418,13 @@ public class DistractCommand : Command
 
     float stopFrom;     // when the guard stops and turns to her
 
+    const float TooClose = 0.6f;     // cells: closer than this she steps aside to talk face to face
+    const float StepAsideSeconds = 0.4f;
+
+    /// <summary>She talks where she stands, or first takes a step aside (EndCell) when she is on top of him.</summary>
+    public override Vector2 PositionAt(float localTime) =>
+        Vector2.Lerp(StartCell, EndCell, Mathf.Clamp01(localTime / StepAsideSeconds));
+
     public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
     {
         base.Prepare(character, map, startTime, fromCell);
@@ -433,8 +440,27 @@ public class DistractCommand : Command
                 break;
             }
 
+        // Walked right onto the guard: she takes a step aside, so they stand face to face.
+        Vector2 guardAt = Guard.PositionAt(stopFrom, this);
+        EndCell = fromCell;
+        if (Vector2.Distance(guardAt, fromCell) < TooClose)
+        {
+            float best = -1f;
+            foreach (Vector2Int step in new[] { Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up })
+            {
+                Vector2Int cell = fromCell + step;
+                if (!map.IsWalkable(cell) || character.World.Blocks(cell, character.Role, startTime)) continue;
+                float d = Vector2.Distance(guardAt, cell);
+                if (d > best)
+                {
+                    best = d;
+                    EndCell = cell;
+                }
+            }
+        }
+
         if (character.Role != CharacterRole.Impostor) Problem = "Only the Impostor can distract a guard.";
-        else if (Vector2.Distance(Guard.PositionAt(stopFrom, this), fromCell) > Reach)
+        else if (Vector2.Distance(guardAt, fromCell) > Reach)
             Problem = $"The Impostor must end up within {Reach:0} cells of the guard. Walk closer to him or wait for him.";
         return true;
     }
