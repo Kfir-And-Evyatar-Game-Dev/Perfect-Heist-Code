@@ -114,7 +114,13 @@ public class MoveCommand : Command
             float arrive = startTime + i / speed;
             Door door = world.DoorAt(path[i]);
             if (door != null && door.Blocks(role, arrive))
-                return $"The {door.Title} at ({door.Cell.x},{door.Cell.y}) is still shut at second {arrive:0.0}. Open it first, or wait.";
+            {
+                string shut = $"The {door.Title} at ({door.Cell.x},{door.Cell.y}) is still shut at second {arrive:0.0}.";
+                float opens = door.NextOpening(arrive);
+                return float.IsInfinity(opens)
+                    ? shut + " Nobody opens it - add a Pick lock / Open command."
+                    : shut + $" It opens at second {opens:0.0} - add a wait of {opens - arrive:0.0}s first.";
+            }
         }
         return "The way is shut at that time.";
     }

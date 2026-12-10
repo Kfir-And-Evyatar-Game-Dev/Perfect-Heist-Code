@@ -84,6 +84,16 @@ public class Door : MonoBehaviour
     /// <summary>Open from <paramref name="from"/> for <paramref name="seconds"/> (or for good).</summary>
     public void OpenAt(float from, float seconds = Forever) => openings.Add(new Vector2(from, from + seconds));
 
+    /// <summary>The first time at or after t when the door is open, or infinity when nobody opens it.</summary>
+    public float NextOpening(float t)
+    {
+        if (IsOpenAt(t)) return t;
+        float next = Forever;
+        foreach (Vector2 o in openings)
+            if (o.x > t && o.x < next) next = o.x;
+        return next;
+    }
+
     public bool IsOpenAt(float t)
     {
         if (Kind == DoorKind.Vent) return true;
