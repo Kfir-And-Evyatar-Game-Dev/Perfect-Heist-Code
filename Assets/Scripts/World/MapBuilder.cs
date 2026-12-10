@@ -55,8 +55,22 @@ public class MapBuilder : MonoBehaviour
     [Tooltip("Grout colour, multiplied by the room colour (white = invisible, darker = stronger lines).")]
     [SerializeField] Color groutShade = new Color(0.8f, 0.8f, 0.8f);
 
+    [Header("Floor look (in Play only)")]
+    [Tooltip("The level's floor pattern, tinted by each room's colour.")]
+    [SerializeField] FloorPattern floorPattern = FloorPattern.Plain;
+
+    [Tooltip("Under the walls, draw the same pattern without the grout frame, in Wall Cell Color.")]
+    [SerializeField] bool patternedWallCells;
+
+    [SerializeField] Color wallCellColor = new Color(0.8f, 0.8f, 0.84f);
+
+    [Tooltip("When the wall cells and the walls are closer than this in brightness, the walls are made darker or lighter.")]
+    [SerializeField, Range(0f, 1f)] float minWallContrast = 0.3f;
+
     const int TilePixels = 64;
-    Tile tiledFloor;
+    const int Variants = 4;                     // a few pictures of each pattern, so the floor isn't stamped
+    const int VariantStepX = 7, VariantStepY = 13;
+    Tile[] floorTiles, wallCellTiles;
 
     const string WallVisualsName = "Wall Visuals";
 
@@ -173,30 +187,65 @@ public class MapBuilder : MonoBehaviour
         if (floorTilemap != null && floorTile != null) floorTilemap.SwapTile(floorTile, FloorTile());
     }
 
-    TileBase FloorTile()
+    TileBase FloorTile() => FloorTile(0, 0);
+
+    /// <summary>The floor tile of a cell: the level's pattern with a grout frame (a variant picked by position).</summary>
+    TileBase FloorTile(int x, int y)
     {
-        if (!Application.isPlaying || groutWidth <= 0f) return floorTile;
-        if (tiledFloor != null) return tiledFloor;
-
-        int border = Mathf.Max(1, Mathf.RoundToInt(groutWidth * TilePixels / 2f));
-        var texture = new Texture2D(TilePixels, TilePixels) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-        var pixels = new Color[TilePixels * TilePixels];
-        for (int y = 0; y < TilePixels; y++)
+        if (!Application.isPlaying || (groutWidth <= 0f && floorPattern == FloorPattern.Plain)) return floorTile;
+        if (floorTiles == null)
         {
-            for (int x = 0; x < TilePixels; x++)
-            {
-                bool edge = x < border || y < border || x >= TilePixels - border || y >= TilePixels - border;
-                pixels[y * TilePixels + x] = edge ? groutShade : Color.white;
-            }
+            int border = groutWidth <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(groutWidth * TilePixels / 2f));
+            Color tint = floorTile is Tile plain ? plain.color : Color.white;
+            floorTiles = MakeTiles(border, tint);
         }
-        texture.SetPixels(pixels);
-        texture.Apply();
-
-        tiledFloor = ScriptableObject.CreateInstance<Tile>();
-        tiledFloor.sprite = Sprite.Create(texture, new Rect(0, 0, TilePixels, TilePixels), new Vector2(0.5f, 0.5f), TilePixels);
-        if (floorTile is Tile plain) tiledFloor.color = plain.color;
-        return tiledFloor;
+        return floorTiles[Variant(x, y)];
     }
+
+    /// <summary>The tile under a wall: the same pattern with no frame, in the wall-cell colour.</summary>
+    TileBase WallCellTile(int x, int y)
+    {
+        if (!Application.isPlaying || !patternedWallCells) return FloorTile(x, y);
+        if (wallCellTiles == null) wallCellTiles = MakeTiles(0, wallCellColor);
+        return wallCellTiles[Variant(x, y)];
+    }
+
+    static int Variant(int x, int y) => (x * VariantStepX + y * VariantStepY) % Variants;
+
+    Tile[] MakeTiles(int border, Color tint)
+    {
+        var tiles = new Tile[Variants];
+        for (int i = 0; i < Variants; i++)
+        {
+            Texture2D texture = FloorPatterns.Make(floorPattern, TilePixels, border, groutShade, i);
+            tiles[i] = ScriptableObject.CreateInstance<Tile>();
+            tiles[i].sprite = Sprite.Create(texture, new Rect(0, 0, TilePixels, TilePixels), new Vector2(0.5f, 0.5f), TilePixels);
+            tiles[i].color = tint;
+        }
+        return tiles;
+    }
+
+    /// <summary>
+    /// The wall colour, made darker (or lighter) when the patterned cells under the walls are
+    /// too close to it in brightness, so the walls stay easy to see.
+    /// </summary>
+    Color WallColor
+    {
+        get
+        {
+            if (!Application.isPlaying || !patternedWallCells) return wallColor;
+            float cell = Brightness(wallCellColor) * FloorPatterns.Brightness(floorPattern);
+            float wall = Brightness(wallColor);
+            if (Mathf.Abs(cell - wall) >= minWallContrast) return wallColor;
+            float target = cell > minWallContrast ? cell - minWallContrast : cell + minWallContrast;
+            float factor = wall > 0f ? target / wall : 1f;
+            Color c = wallColor * factor;
+            c.a = wallColor.a;
+            return c;
+        }
+    }
+
+    static float Brightness(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
 
     [ContextMenu("Build Map")]
     public void BuildMap()
@@ -214,15 +263,15 @@ public class MapBuilder : MonoBehaviour
         floorTilemap.ClearAllTiles();
         wallsTilemap.ClearAllTiles();
 
-        TileBase floor = FloorTile();
         string[] rows = Rows;
         for (int y = 0; y < rows.Length; y++)
         {
             for (int x = 0; x < rows[y].Length; x++)
             {
                 Vector3Int cell = DocToCell(x, y);
-                floorTilemap.SetTile(cell, floor);
-                if (rows[y][x] == '#')
+                bool wall = rows[y][x] == '#';
+                floorTilemap.SetTile(cell, wall ? WallCellTile(x, y) : FloorTile(x, y));
+                if (wall)
                     wallsTilemap.SetTile(cell, wallTile);
             }
         }
@@ -303,7 +352,7 @@ public class MapBuilder : MonoBehaviour
 
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = wallLineSprite;
-        sr.color = wallColor;
+        sr.color = WallColor;
         sr.sortingOrder = 1;
     }
 }

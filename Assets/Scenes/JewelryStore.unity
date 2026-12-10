@@ -993,6 +993,10 @@ MonoBehaviour:
   wallThickness: 0.25
   wallLineSprite: {fileID: 7482667652216324306, guid: 2e732f12444367b4bb7de0990b532ae4, type: 3}
   wallColor: {r: 0.22, g: 0.25, b: 0.32, a: 1}
+  floorPattern: 1
+  patternedWallCells: 1
+  wallCellColor: {r: 0.86, g: 0.86, b: 0.9, a: 1}
+  minWallContrast: 0.3
 --- !u!156049354 &1980524769
 Grid:
   m_ObjectHideFlags: 0
