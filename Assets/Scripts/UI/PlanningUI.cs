@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>What the next tap on the map means.</summary>
-public enum PlanMode { None, ChooseCell, ChooseCamera, ChooseDoor, ChooseLaser, ChooseGuard }
+public enum PlanMode { None, ChooseCell, ChooseCamera, ChooseDoor, ChooseLaser, ChooseGuard, ChoosePanel }
 
 /// <summary>
 /// The planning screen. At first only the map is shown. Tapping a character on the
@@ -203,6 +203,7 @@ public class PlanningUI : MonoBehaviour
         if (mode == PlanMode.ChooseCamera) SetStatus("Tap the camera you want to switch off.");
         if (mode == PlanMode.ChooseDoor) SetStatus("Tap a door or a security terminal next to " + Selected.DisplayName + ".");
         if (mode == PlanMode.ChooseLaser) SetStatus("Tap the laser (the Technician must stand next to it, e.g. at the laser panel).");
+        if (mode == PlanMode.ChoosePanel) SetStatus("Tap a gate panel. Someone else must press the other panel within a second of this press.");
         if (mode == PlanMode.ChooseGuard) SetStatus("Tap the guard to distract (drag the timeline to see where he is).");
     }
 
@@ -258,6 +259,14 @@ public class PlanningUI : MonoBehaviour
             return;
         }
 
+        if (Mode == PlanMode.ChoosePanel)
+        {
+            if (world.PanelIndex(cell) < 0) { SetStatus("Tap a gate panel."); return; }
+            SetMode(PlanMode.None);
+            AddCommand(new PressPanelCommand(cell));
+            return;
+        }
+
         if (Mode == PlanMode.ChooseGuard)
         {
             Guard guard = spawner.Guards.Find(g => Vector2.Distance(g.DocPos, cell) < GuardTapRadius);
@@ -298,6 +307,8 @@ public class PlanningUI : MonoBehaviour
             AddAction("laser", "Laser off", () => SetMode(PlanMode.ChooseLaser), SkillButtonWidth, SkillButtonColor);
         if (c.Role == CharacterRole.Impostor && spawner.Guards.Count > 0)
             AddAction("distract", "Distract", () => SetMode(PlanMode.ChooseGuard), SkillButtonWidth, SkillButtonColor);
+        if (world.Panels.Count > 0)
+            AddAction("panel", "Press panel", () => SetMode(PlanMode.ChoosePanel), SkillButtonWidth);
 
         // The safe around the diamond: cracked (no code) or opened with a code from the clues.
         Safe safe = world.Safe;
@@ -345,7 +356,7 @@ public class PlanningUI : MonoBehaviour
             else if (read)
                 lines.Add((clue, false, $"{reader.DisplayName} reads it only at second {when:0.0} - wait at the safe until then"));
             else
-                lines.Add((clue, false, $"nobody reads it yet - send someone past {clue.place}"));
+                lines.Add((clue, false, $"nobody reads it yet - send someone to Pick up {clue.place}"));
         }
         safeWindow.Show(who.DisplayName, lines, code =>
         {

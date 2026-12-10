@@ -60,6 +60,7 @@ internal sealed class PlanningMapPreview
     {
         [PlanMode.ChooseDoor] = new List<SpriteRenderer>(),
         [PlanMode.ChooseLaser] = new List<SpriteRenderer>(),
+        [PlanMode.ChoosePanel] = new List<SpriteRenderer>(),
     };
 
     void CreateTargetMarkers()
@@ -75,6 +76,8 @@ internal sealed class PlanningMapPreview
         }
         foreach (Vector2Int t in world.Terminals)
             targetMarkers[PlanMode.ChooseDoor].Add(NewMarker("Terminal marker", map.DocToWorld(t), CameraMarkerSize));
+        foreach (Vector2Int p in world.Panels)
+            targetMarkers[PlanMode.ChoosePanel].Add(NewMarker("Panel marker", map.DocToWorld(p), CameraMarkerSize));
     }
 
     void CreatePath(Character c)

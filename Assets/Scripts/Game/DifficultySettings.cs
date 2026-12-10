@@ -54,11 +54,6 @@ public class DifficultySettings : ScriptableObject
     [Tooltip("How long the Impostor keeps a guard talking (he stops and looks only at her).")]
     [SerializeField, Min(0f)] float distractSeconds = 6f;
 
-    [Tooltip("How many times each special skill (camera off, laser off, distract) may be used in one attempt. 0 = no limit.")]
-    [SerializeField, Min(0)] int abilityUsesPerAttempt = 2;
-
-    public int AbilityUsesPerAttempt { get => abilityUsesPerAttempt; set => abilityUsesPerAttempt = value; }
-
     [Header("Safe (the diamond is locked in it)")]
     [Tooltip("Off = the diamond lies free (tutorial).")]
     [SerializeField] bool hasSafe = true;

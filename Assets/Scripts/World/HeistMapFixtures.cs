@@ -101,6 +101,10 @@ public sealed class HeistMapFixtures : MonoBehaviour
 
     readonly List<SpriteRenderer> pulses = new();
     readonly List<FixtureLight> lights = new();
+    readonly Dictionary<Vector2Int, Transform> notes = new();
+
+    /// <summary>The paper note drawn on this cell (a fixture with the "Note" picture), or null.</summary>
+    public Transform FixtureAt(Vector2Int cell) => notes.TryGetValue(cell, out Transform note) ? note : null;
 
     void Awake()
     {
@@ -137,6 +141,7 @@ public sealed class HeistMapFixtures : MonoBehaviour
         var fixture = new GameObject(item.label);
         fixture.transform.SetParent(transform);
         fixture.transform.position = map.DocToWorld(item.cell);
+        if (item.art == "Note") notes[item.cell] = fixture.transform;
 
         var region = fixture.AddComponent<BoxCollider2D>();
         region.isTrigger = true;

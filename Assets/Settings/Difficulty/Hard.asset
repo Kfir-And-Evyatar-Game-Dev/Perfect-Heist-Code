@@ -29,10 +29,9 @@ MonoBehaviour:
   codeSeconds: 2
   safeCode: '3917'
   clues:
-  - cell: {x: 8, y: 1}
-    text: 'Paintings: red 7, blue 3, green 9, gold 1'
-    place: the paintings in the gallery
+  - cell: {x: 3, y: 2}
+    text: 'Note: red 7, blue 3, green 9, gold 1'
+    place: the colour note in the top-left office
   - cell: {x: 14, y: 10}
     text: 'Note: the code goes from the coldest colour to the warmest'
     place: the note in the storage room
-  abilityUsesPerAttempt: 2

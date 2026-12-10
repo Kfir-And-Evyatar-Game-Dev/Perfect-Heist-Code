@@ -56,27 +56,13 @@ public abstract class Command
     public virtual void ApplyEffects(Character character) { }
 
     /// <summary>
-    /// For special skills: null while the character still has uses left in this attempt,
-    /// otherwise the reason (DifficultySettings.AbilityUsesPerAttempt; earlier commands of the same kind count).
+    /// The point the character faces while doing this command, <paramref name="t"/> being run time
+    /// (document coordinates), or null to keep facing the way it walked.
     /// </summary>
-    protected string UsesLeftProblem(Character character)
-    {
-        int limit = character.World?.Settings != null ? character.World.Settings.AbilityUsesPerAttempt : 0;
-        if (limit <= 0) return null;
-        int used = 0;
-        foreach (Command c in character.Plan)
-        {
-            if (c == this) break;
-            if (c.GetType() == GetType()) used++;
-        }
-        return used < limit ? null : $"\"{Label}\" can be used only {limit} times in one attempt.";
-    }
+    public virtual Vector2? LookAt(float t) => null;
 
-    /// <summary>Marks a problem found after the plan was laid out (PlanLayout), e.g. standing in a laser that turns on.</summary>
-    public void MarkProblem(string problem)
-    {
-        if (Problem == null) Problem = problem;
-    }
+    /// <summary>True for work the character does on something (a lock, a panel...): it shows a progress bar.</summary>
+    public virtual bool IsAction => false;
 
     /// <summary>True when the two cells are the same or side by side (not diagonal).</summary>
     protected static bool NextTo(Vector2Int a, Vector2Int b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y) <= 1;
@@ -180,21 +166,22 @@ public class DisableCameraCommand : Command
     public override string Label => "Cam off";
     public override float Duration => 0f;
 
-    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
-    {
-        base.Prepare(character, map, startTime, fromCell);
-        Problem = UsesLeftProblem(character);
-        return true;
-    }
-
     public override void Begin(Character character) => Camera.DisableFor(Seconds);
 }
 
-/// <summary>Pick up the target item. The character must be standing on it.</summary>
+/// <summary>
+/// Pick up the diamond (standing on it), or a clue (on or next to the note or screen):
+/// the clue is read and told to the whole crew by radio; a note goes into the pocket.
+/// </summary>
 public class PickupCommand : Command
 {
     public override string Label => "Pick up";
     public override float Duration => 1f;
+    public override bool IsAction => true;
+
+    Vector2Int item;
+
+    public override Vector2? LookAt(float t) => item;
 
     public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
     {
@@ -202,11 +189,18 @@ public class PickupCommand : Command
         Safe safe = character.World?.Safe;
         if (safe != null && fromCell == safe.Cell && !safe.IsOpenAt(startTime))
             Problem = "The safe is still closed then. Open it first (Open safe), or wait.";
+        HeistWorld world = character.World;
+        item = fromCell;
+        if (world == null || fromCell == world.DiamondCell) return true;
+        SafeClue clue = world.ClueNear(fromCell);
+        if (clue != null) item = clue.cell;
+        else Problem = "There's nothing to pick up here. Stand on the diamond, or next to a note or screen with a clue.";
         return true;
     }
 
     public override void Begin(Character character)
     {
+        if (character.World != null && StartCell != character.World.DiamondCell) return; // a clue: read, see ClueNoteView
         Safe safe = character.World?.Safe;
         if (safe != null && !safe.IsOpenAt(StartTime))
         {
@@ -233,6 +227,10 @@ public class PickupCommand : Command
 /// </summary>
 public class SafeCommand : Command
 {
+    Vector2Int safeCell;
+
+    public override bool IsAction => true;
+    public override Vector2? LookAt(float t) => safeCell;
     /// <summary>The code typed in (null when the safe has no code).</summary>
     public readonly string Code;
     float seconds;
@@ -252,6 +250,7 @@ public class SafeCommand : Command
             Problem = "There is no safe in this level.";
             return true;
         }
+        safeCell = safe.Cell;
         DifficultySettings rules = world.Settings;
         if (safe.NeedsCode) seconds = rules.CodeSeconds;
         else seconds = character.Role == CharacterRole.Burglar ? rules.SafeSecondsBurglar : rules.SafeSecondsOthers;
@@ -280,6 +279,9 @@ public class SafeCommand : Command
 public class OpenDoorCommand : Command
 {
     public readonly Door Door;
+
+    public override bool IsAction => true;
+    public override Vector2? LookAt(float t) => Door.Cell;
     float seconds;
 
     public OpenDoorCommand(Door door) { Door = door; }
@@ -324,13 +326,20 @@ public class OpenDoorCommand : Command
         return true;
     }
 
-    public override void ApplyEffects(Character character) => Door.OpenAt(EndTime);
+    public override void ApplyEffects(Character character)
+    {
+        Door.AddWork(StartTime, EndTime);
+        Door.OpenAt(EndTime);
+    }
 }
 
 /// <summary>Anyone at a security terminal: after a few seconds every laser goes off for good.</summary>
 public class TerminalCommand : Command
 {
     public readonly Vector2Int Terminal;
+
+    public override bool IsAction => true;
+    public override Vector2? LookAt(float t) => Terminal;
     float seconds;
 
     public TerminalCommand(Vector2Int terminal) { Terminal = terminal; }
@@ -365,6 +374,9 @@ public class LaserOffCommand : Command
 
     public LaserOffCommand(Door laser) { Laser = laser; }
 
+    public override bool IsAction => true;
+    public override Vector2? LookAt(float t) => Laser.Cell;
+
     public override string Label => "Laser off";
     public override float Duration => WorkSeconds;
 
@@ -372,7 +384,6 @@ public class LaserOffCommand : Command
     {
         base.Prepare(character, map, startTime, fromCell);
         offSeconds = character.World.Settings.LaserOffSeconds;
-        Problem = UsesLeftProblem(character);
         if (character.Role != CharacterRole.Technician) Problem = "Only the Technician can cut a laser.";
         else if (!NextTo(fromCell, Laser.Cell)) Problem = "The Technician must stand next to the laser first.";
         return true;
@@ -387,6 +398,9 @@ public class LaserOffCommand : Command
 /// </summary>
 public class DistractCommand : Command
 {
+    public override bool IsAction => true;
+    public override Vector2? LookAt(float t) => Guard.PositionAt(t);
+
     /// <summary>How close (cells) the Impostor must be to the guard when she starts talking.</summary>
     const float Reach = 2f;
 
@@ -402,7 +416,6 @@ public class DistractCommand : Command
     {
         base.Prepare(character, map, startTime, fromCell);
         seconds = character.World.Settings.DistractSeconds;
-        Problem = UsesLeftProblem(character);
         if (character.Role != CharacterRole.Impostor) Problem = "Only the Impostor can distract a guard.";
         else if (Vector2.Distance(Guard.PositionAt(startTime), fromCell) > Reach)
             Problem = $"The Impostor must be within {Reach:0} cells of the guard when she starts. Walk closer or wait for him.";
@@ -427,5 +440,34 @@ public class DistractCommand : Command
             from = before.StartTime;
         }
         return from;
+    }
+}
+
+/// <summary>
+/// Anyone: press the button on a control panel of the double gate. The gate opens only when
+/// both panels are pressed by two crew members at most a second apart (HeistWorld.ApplyPresses).
+/// </summary>
+public class PressPanelCommand : Command
+{
+    public readonly Vector2Int Panel;
+
+    public PressPanelCommand(Vector2Int panel) { Panel = panel; }
+
+    public override string Label => "Press";
+    public override float Duration => 1f;
+    public override bool IsAction => true;
+    public override Vector2? LookAt(float t) => Panel;
+
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        if (!HeistWorld.CanReach(fromCell, Panel)) Problem = "Stand on or next to the panel first.";
+        return true;
+    }
+
+    public override void ApplyEffects(Character character)
+    {
+        int panel = character.World.PanelIndex(Panel);
+        if (panel >= 0) character.World.AddPress(panel, StartTime, character);
     }
 }

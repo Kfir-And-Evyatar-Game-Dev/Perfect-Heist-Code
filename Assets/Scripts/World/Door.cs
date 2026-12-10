@@ -94,7 +94,24 @@ public class Door : MonoBehaviour
         }
     }
 
-    public void ClearOpenings() => openings.Clear();
+    /// <summary>Times when someone works on the door (picks the lock, unscrews the grate): [from, until).</summary>
+    readonly List<Vector2> works = new List<Vector2>();
+
+    public void ClearOpenings()
+    {
+        openings.Clear();
+        works.Clear();
+    }
+
+    public void AddWork(float from, float until) => works.Add(new Vector2(from, until));
+
+    /// <summary>How far the work on the door has got at time t (0..1), or -1 when nobody works on it.</summary>
+    float WorkProgress(float t)
+    {
+        foreach (Vector2 w in works)
+            if (t >= w.x && t < w.y) return (t - w.x) / Mathf.Max(0.01f, w.y - w.x);
+        return -1f;
+    }
 
     /// <summary>Open from <paramref name="from"/> for <paramref name="seconds"/> (or for good).</summary>
     public void OpenAt(float from, float seconds = Forever) => openings.Add(new Vector2(from, from + seconds));
@@ -133,9 +150,36 @@ public class Door : MonoBehaviour
         return sb.ToString();
     }
 
+    const float ShakeSize = 0.03f, ShakeSpeed = 40f;     // a lock being picked rattles
+    const float GrateEndScale = 0.35f, GrateTurn = 25f;  // a grate being unscrewed shrinks and turns away
+
     void Update()
     {
         if (shape == null || clock == null || Kind == DoorKind.Vent) return;
-        shape.enabled = !IsOpenAt(clock.CurrentTime);
+        float t = clock.CurrentTime;
+        shape.enabled = !IsOpenAt(t);
+        if (baseScale == Vector3.zero)
+        {
+            basePosition = transform.position;
+            baseScale = transform.localScale;
+        }
+
+        float work = WorkProgress(t);
+        Vector3 position = basePosition;
+        Vector3 scale = baseScale;
+        Quaternion turn = Quaternion.identity;
+        if (work >= 0f && Kind == DoorKind.Grate)
+        {
+            scale = baseScale * Mathf.Lerp(1f, GrateEndScale, work);
+            turn = Quaternion.Euler(0f, 0f, GrateTurn * work);
+        }
+        else if (work >= 0f)
+        {
+            position += new Vector3(Mathf.Sin(t * ShakeSpeed), Mathf.Cos(t * ShakeSpeed * 1.3f), 0f) * ShakeSize;
+        }
+        transform.SetPositionAndRotation(position, turn);
+        transform.localScale = scale;
     }
+
+    Vector3 basePosition, baseScale;
 }

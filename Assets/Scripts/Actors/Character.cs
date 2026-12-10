@@ -73,6 +73,8 @@ public class Character : MonoBehaviour
     WalkAnimator walker;
     Vector2 facing = new Vector2(0f, 1f); // document coordinates (y down): facing the player
     Vector2 lastPos;
+    float shownTime;     // the run time the character was last placed at
+    ActionFx actionFx;
 
     void Awake()
     {
@@ -96,6 +98,12 @@ public class Character : MonoBehaviour
         lastPos = DocPos;
         bool moving = moved.sqrMagnitude > MinMove;
         if (moving) facing = moved;
+
+        // While doing something (a lock, a panel, a guard...), face what it is done to.
+        Command doing = CommandAt(shownTime);
+        Vector2? target = doing?.LookAt(shownTime);
+        if (!moving && target is Vector2 at && (at - DocPos).sqrMagnitude > MinMove) facing = at - DocPos;
+        if (actionFx != null) actionFx.Show(doing, shownTime, DocPos, target, body == null || body.enabled);
         walker.Show(facing, moving, Time.time);
     }
 
@@ -130,6 +138,11 @@ public class Character : MonoBehaviour
         }
         CharacterInfo info = CharacterCatalog.Get(Role);
         if (walker != null && info != null) walker.Setup(body, info.portrait);
+        if (actionFx == null)
+        {
+            actionFx = gameObject.AddComponent<ActionFx>();
+            actionFx.Init(map, body);
+        }
         ResetState();
         lastPos = DocPos;
     }
@@ -170,9 +183,18 @@ public class Character : MonoBehaviour
         return Plan.Count == 0 ? (Vector2)StartCell : Plan[Plan.Count - 1].EndCell;
     }
 
+    /// <summary>The command being carried out at run time t, or null between and after them.</summary>
+    public Command CommandAt(float t)
+    {
+        foreach (Command c in Plan)
+            if (c.Prepared && t >= c.StartTime && t < c.EndTime) return c;
+        return null;
+    }
+
     /// <summary>During the run: start due commands and move with physics so triggers fire.</summary>
     public bool Simulate(float t)
     {
+        shownTime = t;
         if (Boarded) return true;
 
         Vector2 plannedPosition = PositionAt(t);
@@ -232,6 +254,7 @@ public class Character : MonoBehaviour
     /// <summary>During planning: show where the character will be at time t.</summary>
     public void ShowAt(float t)
     {
+        shownTime = t;
         DocPos = PositionAt(t);
         transform.position = map.DocToWorld(DocPos);
     }

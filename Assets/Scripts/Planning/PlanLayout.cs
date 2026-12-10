@@ -26,36 +26,12 @@ public static class PlanLayout
             foreach (Character c in crew)
                 foreach (Command cmd in c.Plan)
                     if (cmd.Prepared && cmd.Problem == null) cmd.ApplyEffects(c);
-            world.ApplyPlates(crew);
+            world.ApplyPresses();
 
             string key = world.EffectsKey();
             if (key == lastKey) break;
             lastKey = key;
         }
-        MarkLaserProblems(crew, world);
         return ok;
-    }
-
-    const float LaserCheckStep = 0.05f;
-
-    /// <summary>
-    /// Someone who stands still in a laser's cell (waiting, picking the lock next to it...)
-    /// while it turns back on would set off the alarm: that command is marked red.
-    /// </summary>
-    static void MarkLaserProblems(IList<Character> crew, HeistWorld world)
-    {
-        foreach (Character c in crew)
-            foreach (Command cmd in c.Plan)
-            {
-                if (!cmd.Prepared || cmd is MoveCommand) continue;
-                Door door = world.DoorAt(cmd.StartCell);
-                if (door == null || door.Kind != DoorKind.Laser) continue;
-                for (float t = cmd.StartTime; t <= cmd.EndTime; t += LaserCheckStep)
-                    if (door.Blocks(c.Role, t))
-                    {
-                        cmd.MarkProblem($"The laser turns on at second {t:0.0} while {c.DisplayName} stands in it. Keep it off longer or be quicker.");
-                        break;
-                    }
-            }
     }
 }

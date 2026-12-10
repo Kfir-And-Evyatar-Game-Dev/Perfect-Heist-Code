@@ -35,4 +35,3 @@ MonoBehaviour:
   - cell: {x: 14, y: 10}
     text: 'Note: _ _ 1 5'
     place: the note in the storage room
-  abilityUsesPerAttempt: 2

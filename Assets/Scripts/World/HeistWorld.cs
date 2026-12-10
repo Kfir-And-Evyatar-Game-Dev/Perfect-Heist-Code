@@ -21,52 +21,48 @@ public class HeistWorld
 
     /// <summary>A crew member closer than this (cells) to a clue can read it.</summary>
     const float ClueReach = 1.5f;
-    const float ClueCheckStep = 0.1f;      // seconds between two checked positions
 
     /// <summary>Where the diamond lies ('$').</summary>
     public Vector2Int DiamondCell { get; set; }
 
-    /// <summary>The two pressure plates ('p') of the double gate.</summary>
-    public readonly List<Vector2Int> Plates = new List<Vector2Int>();
+    /// <summary>The two control panels ('p') of the double gate, in two different rooms.</summary>
+    public readonly List<Vector2Int> Panels = new List<Vector2Int>();
 
-    /// <summary>The two plates must be pressed by two different crew members within this many seconds.</summary>
-    public const float PlateWindow = 1f;
-    const float PlateReach = 0.3f;              // cells from the plate's middle that count as standing on it
-    const float PlateCheckStep = 0.05f;
+    /// <summary>The two panels must be pressed by two different crew members at most this many seconds apart.</summary>
+    public const float PressWindow = 1f;
+
+    /// <summary>A press on a panel, written by PressPanelCommand.</summary>
+    struct Press
+    {
+        public int panel;
+        public float time;
+        public Character by;
+    }
+
+    readonly List<Press> presses = new List<Press>();
 
     public HeistWorld(DifficultySettings settings) { Settings = settings; }
 
+    public int PanelIndex(Vector2Int cell) => Panels.IndexOf(cell);
+
+    public void AddPress(int panel, float time, Character by) =>
+        presses.Add(new Press { panel = panel, time = time, by = by });
+
     /// <summary>
-    /// Opens the double gates at the first moment when one crew member stands on one plate and
-    /// another one stands on the other plate, at most PlateWindow seconds apart.
-    /// Called by PlanLayout after the commands have written their effects.
+    /// Opens the double gates at the first moment when the two panels have both been pressed,
+    /// by two different crew members, at most PressWindow seconds apart.
+    /// Called by PlanLayout after the commands have written their presses.
     /// </summary>
-    public void ApplyPlates(IList<Character> crew)
+    public void ApplyPresses()
     {
-        if (Plates.Count < 2 || !Doors.Exists(d => d.Kind == DoorKind.DualGate)) return;
-        float end = 0f;
-        foreach (Character c in crew) end = Mathf.Max(end, c.PlanEndTime);
-
-        var lastOn = new float[crew.Count, 2];
-        for (int i = 0; i < crew.Count; i++) lastOn[i, 0] = lastOn[i, 1] = float.NegativeInfinity;
-
-        for (float t = 0f; t <= end + PlateCheckStep; t += PlateCheckStep)
-        {
-            for (int i = 0; i < crew.Count; i++)
-            {
-                Vector2 pos = crew[i].PositionAt(t);
-                for (int k = 0; k < 2; k++)
-                    if (Vector2.Distance(pos, Plates[k]) <= PlateReach) lastOn[i, k] = t;
-            }
-            for (int i = 0; i < crew.Count; i++)
-                for (int j = 0; j < crew.Count; j++)
-                    if (i != j && lastOn[i, 0] >= t - PlateWindow && lastOn[j, 1] >= t - PlateWindow)
-                    {
-                        foreach (Door d in Doors)
-                            if (d.Kind == DoorKind.DualGate) d.OpenAt(t);
-                        return;
-                    }
-        }
+        float open = float.PositiveInfinity;
+        foreach (Press a in presses)
+            foreach (Press b in presses)
+                if (a.panel != b.panel && a.by != b.by && Mathf.Abs(a.time - b.time) <= PressWindow)
+                    open = Mathf.Min(open, Mathf.Max(a.time, b.time));
+        if (float.IsInfinity(open)) return;
+        foreach (Door d in Doors)
+            if (d.Kind == DoorKind.DualGate) d.OpenAt(open);
     }
 
     /// <summary>The diamond is taken at time t: the exit doors that open from inside unlock.</summary>
@@ -81,22 +77,35 @@ public class HeistWorld
         FirstReading(clue, crew, out float when, out _) && when <= t;
 
     /// <summary>
-    /// The first moment anyone in the crew reads the clue, and who. The crew talk by radio,
-    /// so a clue one of them reads is known to all of them from that moment.
+    /// The first moment anyone in the crew reads the clue, and who: someone picks it up
+    /// (Pick up on or next to it). The crew talk by radio, so a clue one of them reads is
+    /// known to all of them from that moment.
     /// </summary>
     public bool FirstReading(SafeClue clue, IList<Character> crew, out float when, out Character who)
     {
         when = float.PositiveInfinity;
         who = null;
         foreach (Character c in crew)
-            for (float s = 0f; s <= c.PlanEndTime + ClueCheckStep && s < when; s += ClueCheckStep)
-                if (Vector2.Distance(c.PositionAt(s), clue.cell) <= ClueReach)
+            foreach (Command cmd in c.Plan)
+                if (cmd is PickupCommand && cmd.Prepared && cmd.Problem == null &&
+                    CanReach(cmd.StartCell, clue.cell) && cmd.EndTime < when)
                 {
-                    when = s;
+                    when = cmd.EndTime;
                     who = c;
-                    break;
                 }
         return who != null;
+    }
+
+    /// <summary>True when someone standing in this cell can read or take what lies on the other one.</summary>
+    public static bool CanReach(Vector2Int from, Vector2Int item) => Vector2.Distance(from, item) <= ClueReach;
+
+    /// <summary>The clue that someone standing in this cell would pick up, or null.</summary>
+    public SafeClue ClueNear(Vector2Int cell)
+    {
+        if (Settings == null || Settings.Clues == null) return null;
+        foreach (SafeClue clue in Settings.Clues)
+            if (CanReach(cell, clue.cell)) return clue;
+        return null;
     }
 
     public Door DoorAt(Vector2Int cell) => Doors.Find(d => d.Cell == cell);
@@ -116,6 +125,7 @@ public class HeistWorld
         foreach (Door d in Doors) d.ClearOpenings();
         foreach (Guard g in Guards) g.ClearDistractions();
         Safe?.ClearOpenings();
+        presses.Clear();
     }
 
     /// <summary>A summary of every opening and distraction, to see when laying out the plan has settled.</summary>
