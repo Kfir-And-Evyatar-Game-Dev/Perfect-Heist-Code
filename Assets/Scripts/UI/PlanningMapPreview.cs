@@ -68,7 +68,7 @@ internal sealed class PlanningMapPreview
         if (world == null) return;
         foreach (Door d in world.Doors)
         {
-            if (d.Kind == DoorKind.Lock || d.Kind == DoorKind.Service)
+            if (d.Kind == DoorKind.Lock || d.Kind == DoorKind.Service || d.Kind == DoorKind.Grate)
                 targetMarkers[PlanMode.ChooseDoor].Add(NewMarker("Door marker", map.DocToWorld(d.Cell), CameraMarkerSize));
             if (d.Kind == DoorKind.Laser)
                 targetMarkers[PlanMode.ChooseLaser].Add(NewMarker("Laser marker", map.DocToWorld(d.Cell), CameraMarkerSize));

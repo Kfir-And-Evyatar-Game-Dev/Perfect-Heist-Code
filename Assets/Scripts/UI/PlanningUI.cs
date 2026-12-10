@@ -130,6 +130,9 @@ public class PlanningUI : MonoBehaviour
     readonly List<GameObject> timelineItems = new List<GameObject>();
     string defaultStatus = "Tap a character on the map to plan their moves.";
 
+    /// <summary>Seconds from Run until everyone must be in the van (0 = no limit).</summary>
+    float TimeLimit => spawner != null && spawner.Difficulty != null ? spawner.Difficulty.RunTimeLimit : 0f;
+
     IEnumerator Start()
     {
         yield return null; // let LevelSpawner create everything first
@@ -143,6 +146,7 @@ public class PlanningUI : MonoBehaviour
 
         clock.TutorialMode = false; // failures show the "Attempt failed" window instead
         clock.PreviewTime = 0f;     // during planning everyone stands at their start position
+        if (TimeLimit > 0f) defaultStatus += $" Everyone must be in the van within {TimeLimit:0}s.";
         BuildUI();
         mapPreview = new PlanningMapPreview(transform, map, spawner);
 
@@ -176,7 +180,7 @@ public class PlanningUI : MonoBehaviour
         panelPortrait.sprite = c.Body != null ? c.Body.sprite : null;
         BuildActionButtons(c);
         RefreshAll();
-        bool vents = spawner.World.Doors.Exists(d => d.Kind == DoorKind.Vent);
+        bool vents = spawner.World.Doors.Exists(d => d.Kind == DoorKind.Vent || d.Kind == DoorKind.Grate);
         SetStatus(c.Role == CharacterRole.Sneak && vents
             ? "Sneak: the only one who fits through vents - just walk through them."
             : c.DisplayName + ": add actions with the buttons below.");
@@ -283,7 +287,7 @@ public class PlanningUI : MonoBehaviour
         // Buttons only show up when the level has something for them to act on.
         HeistWorld world = spawner.World;
         bool hasDoors = world.Terminals.Count > 0 ||
-                        world.Doors.Exists(d => d.Kind == DoorKind.Lock || d.Kind == DoorKind.Service);
+                        world.Doors.Exists(d => d.Kind == DoorKind.Lock || d.Kind == DoorKind.Service || d.Kind == DoorKind.Grate);
         string useLabel = c.Role == CharacterRole.Burglar ? "Pick lock" : "Open/Use";
         if (hasDoors) AddAction("use", useLabel, () => SetMode(PlanMode.ChooseDoor), UseButtonWidth, UseButtonColor);
 
@@ -476,6 +480,8 @@ public class PlanningUI : MonoBehaviour
 
         if (clock.State == RunState.Running && clock.AlarmRaised)
             SetStatus($"ALARM! Get everyone into the van - caught in {clock.AlarmTimeLeft:0.0}s");
+        else if (clock.State == RunState.Running && TimeLimit > 0f)
+            SetStatus($"Running... {Mathf.Max(0f, TimeLimit - clock.RunTime):0.0}s left to get everyone into the van");
 
         if (PanelOpen)
             playhead.anchoredPosition = new Vector2(clock.CurrentTime * pixelsPerSecond, 0f);

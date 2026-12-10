@@ -12,6 +12,12 @@ public enum DoorKind
     Vent,
     /// <summary>'Z': a laser barrier. Crossing it while it is on sets off the alarm.</summary>
     Laser,
+    /// <summary>'W': a double gate. It opens when two crew members stand on its two plates ('p') within a second.</summary>
+    DualGate,
+    /// <summary>'G': a grate over a vent. The Technician unscrews it; then, like a vent, only the Sneak fits.</summary>
+    Grate,
+    /// <summary>'E': an exit door that opens only from inside: it unlocks once the diamond is taken.</summary>
+    Exit,
 }
 
 /// <summary>
@@ -28,6 +34,9 @@ public class Door : MonoBehaviour
     static readonly Color ServiceColor = new Color(0.25f, 0.55f, 0.65f, 0.75f);
     static readonly Color VentColor = new Color(0.45f, 0.45f, 0.5f, 0.45f);
     static readonly Color LaserColor = new Color(1f, 0.1f, 0.1f, 0.55f);
+    static readonly Color GateColor = new Color(0.35f, 0.3f, 0.25f, 0.8f);
+    static readonly Color GrateColor = new Color(0.3f, 0.32f, 0.36f, 0.8f);
+    static readonly Color ExitColor = new Color(0.2f, 0.5f, 0.25f, 0.6f);
 
     public DoorKind Kind { get; private set; }
     public Vector2Int Cell { get; private set; }
@@ -61,6 +70,9 @@ public class Door : MonoBehaviour
             case DoorKind.Service: return ServiceColor;
             case DoorKind.Vent: return VentColor;
             case DoorKind.Laser: return LaserColor;
+            case DoorKind.DualGate: return GateColor;
+            case DoorKind.Grate: return GrateColor;
+            case DoorKind.Exit: return ExitColor;
             default: return LockColor;
         }
     }
@@ -74,6 +86,9 @@ public class Door : MonoBehaviour
                 case DoorKind.Service: return "service door";
                 case DoorKind.Vent: return "vent";
                 case DoorKind.Laser: return "laser";
+                case DoorKind.DualGate: return "double gate";
+                case DoorKind.Grate: return "grate";
+                case DoorKind.Exit: return "exit door (it opens from inside once the diamond is taken)";
                 default: return "locked door";
             }
         }
@@ -106,6 +121,7 @@ public class Door : MonoBehaviour
     public bool Blocks(CharacterRole role, float t)
     {
         if (Kind == DoorKind.Vent) return role != CharacterRole.Sneak;
+        if (Kind == DoorKind.Grate) return role != CharacterRole.Sneak || !IsOpenAt(t);
         return !IsOpenAt(t);
     }
 

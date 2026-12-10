@@ -35,3 +35,4 @@ MonoBehaviour:
   - cell: {x: 14, y: 10}
     text: 'Note: the code goes from the coldest colour to the warmest'
     place: the note in the storage room
+  abilityUsesPerAttempt: 2

@@ -23,7 +23,58 @@ public class HeistWorld
     const float ClueReach = 1.5f;
     const float ClueCheckStep = 0.1f;      // seconds between two checked positions
 
+    /// <summary>Where the diamond lies ('$').</summary>
+    public Vector2Int DiamondCell { get; set; }
+
+    /// <summary>The two pressure plates ('p') of the double gate.</summary>
+    public readonly List<Vector2Int> Plates = new List<Vector2Int>();
+
+    /// <summary>The two plates must be pressed by two different crew members within this many seconds.</summary>
+    public const float PlateWindow = 1f;
+    const float PlateReach = 0.3f;              // cells from the plate's middle that count as standing on it
+    const float PlateCheckStep = 0.05f;
+
     public HeistWorld(DifficultySettings settings) { Settings = settings; }
+
+    /// <summary>
+    /// Opens the double gates at the first moment when one crew member stands on one plate and
+    /// another one stands on the other plate, at most PlateWindow seconds apart.
+    /// Called by PlanLayout after the commands have written their effects.
+    /// </summary>
+    public void ApplyPlates(IList<Character> crew)
+    {
+        if (Plates.Count < 2 || !Doors.Exists(d => d.Kind == DoorKind.DualGate)) return;
+        float end = 0f;
+        foreach (Character c in crew) end = Mathf.Max(end, c.PlanEndTime);
+
+        var lastOn = new float[crew.Count, 2];
+        for (int i = 0; i < crew.Count; i++) lastOn[i, 0] = lastOn[i, 1] = float.NegativeInfinity;
+
+        for (float t = 0f; t <= end + PlateCheckStep; t += PlateCheckStep)
+        {
+            for (int i = 0; i < crew.Count; i++)
+            {
+                Vector2 pos = crew[i].PositionAt(t);
+                for (int k = 0; k < 2; k++)
+                    if (Vector2.Distance(pos, Plates[k]) <= PlateReach) lastOn[i, k] = t;
+            }
+            for (int i = 0; i < crew.Count; i++)
+                for (int j = 0; j < crew.Count; j++)
+                    if (i != j && lastOn[i, 0] >= t - PlateWindow && lastOn[j, 1] >= t - PlateWindow)
+                    {
+                        foreach (Door d in Doors)
+                            if (d.Kind == DoorKind.DualGate) d.OpenAt(t);
+                        return;
+                    }
+        }
+    }
+
+    /// <summary>The diamond is taken at time t: the exit doors that open from inside unlock.</summary>
+    public void DiamondTakenAt(float t)
+    {
+        foreach (Door d in Doors)
+            if (d.Kind == DoorKind.Exit) d.OpenAt(t);
+    }
 
     /// <summary>True when someone in the crew comes close enough to read the clue before time t.</summary>
     public bool ClueFoundBefore(SafeClue clue, IList<Character> crew, float t) =>

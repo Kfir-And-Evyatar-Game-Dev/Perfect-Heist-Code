@@ -55,6 +55,29 @@ public abstract class Command
     /// </summary>
     public virtual void ApplyEffects(Character character) { }
 
+    /// <summary>
+    /// For special skills: null while the character still has uses left in this attempt,
+    /// otherwise the reason (DifficultySettings.AbilityUsesPerAttempt; earlier commands of the same kind count).
+    /// </summary>
+    protected string UsesLeftProblem(Character character)
+    {
+        int limit = character.World?.Settings != null ? character.World.Settings.AbilityUsesPerAttempt : 0;
+        if (limit <= 0) return null;
+        int used = 0;
+        foreach (Command c in character.Plan)
+        {
+            if (c == this) break;
+            if (c.GetType() == GetType()) used++;
+        }
+        return used < limit ? null : $"\"{Label}\" can be used only {limit} times in one attempt.";
+    }
+
+    /// <summary>Marks a problem found after the plan was laid out (PlanLayout), e.g. standing in a laser that turns on.</summary>
+    public void MarkProblem(string problem)
+    {
+        if (Problem == null) Problem = problem;
+    }
+
     /// <summary>True when the two cells are the same or side by side (not diagonal).</summary>
     protected static bool NextTo(Vector2Int a, Vector2Int b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y) <= 1;
 }
@@ -98,7 +121,8 @@ public class MoveCommand : Command
                 // No open way yet: take the way through the doors that can still be opened,
                 // and say which one is in the way. Vents stay closed to everyone but the Sneak.
                 path = map.FindPath(fromCell, Target, (cell, steps) =>
-                    world.DoorAt(cell) is Door d && d.Kind == DoorKind.Vent && d.Blocks(role, 0f));
+                    world.DoorAt(cell) is Door d && (d.Kind == DoorKind.Vent || d.Kind == DoorKind.Grate) &&
+                    role != CharacterRole.Sneak);
                 if (path != null) Problem = FirstClosedDoor(world, role, startTime);
             }
         }
@@ -156,6 +180,13 @@ public class DisableCameraCommand : Command
     public override string Label => "Cam off";
     public override float Duration => 0f;
 
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        Problem = UsesLeftProblem(character);
+        return true;
+    }
+
     public override void Begin(Character character) => Camera.DisableFor(Seconds);
 }
 
@@ -183,6 +214,15 @@ public class PickupCommand : Command
             return;
         }
         character.TryPickup();
+    }
+
+    /// <summary>Taking the diamond unlocks the exit doors that open from inside.</summary>
+    public override void ApplyEffects(Character character)
+    {
+        HeistWorld world = character.World;
+        if (world == null || world.DiamondCell != StartCell) return;
+        if (world.Safe != null && !world.Safe.IsOpenAt(StartTime)) return;
+        world.DiamondTakenAt(EndTime);
     }
 }
 
@@ -244,7 +284,7 @@ public class OpenDoorCommand : Command
 
     public OpenDoorCommand(Door door) { Door = door; }
 
-    public override string Label => Door.Kind == DoorKind.Service ? "Open door" : "Pick lock";
+    public override string Label => Door.Kind == DoorKind.Lock ? "Pick lock" : Door.Kind == DoorKind.Grate ? "Grate off" : "Open door";
     public override float Duration => seconds;
 
     public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
@@ -261,6 +301,18 @@ public class OpenDoorCommand : Command
             case DoorKind.Service:
                 seconds = rules.ServiceDoorSeconds;
                 if (character.Role != CharacterRole.Technician) Problem = "Only the Technician can open a service door.";
+                break;
+            case DoorKind.Grate:
+                seconds = rules.ServiceDoorSeconds;
+                if (character.Role != CharacterRole.Technician) Problem = "Only the Technician can unscrew a grate.";
+                break;
+            case DoorKind.DualGate:
+                seconds = 0f;
+                Problem = "The double gate opens only when two crew members stand on its two plates within a second.";
+                break;
+            case DoorKind.Exit:
+                seconds = 0f;
+                Problem = "This exit opens only from inside, once the diamond is taken.";
                 break;
             default:
                 seconds = 0f;
@@ -320,6 +372,7 @@ public class LaserOffCommand : Command
     {
         base.Prepare(character, map, startTime, fromCell);
         offSeconds = character.World.Settings.LaserOffSeconds;
+        Problem = UsesLeftProblem(character);
         if (character.Role != CharacterRole.Technician) Problem = "Only the Technician can cut a laser.";
         else if (!NextTo(fromCell, Laser.Cell)) Problem = "The Technician must stand next to the laser first.";
         return true;
@@ -349,6 +402,7 @@ public class DistractCommand : Command
     {
         base.Prepare(character, map, startTime, fromCell);
         seconds = character.World.Settings.DistractSeconds;
+        Problem = UsesLeftProblem(character);
         if (character.Role != CharacterRole.Impostor) Problem = "Only the Impostor can distract a guard.";
         else if (Vector2.Distance(Guard.PositionAt(startTime), fromCell) > Reach)
             Problem = $"The Impostor must be within {Reach:0} cells of the guard when she starts. Walk closer or wait for him.";

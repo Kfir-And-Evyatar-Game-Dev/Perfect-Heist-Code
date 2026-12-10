@@ -41,6 +41,21 @@ public class RunClock : MonoBehaviour
     /// <summary>(who was seen, by what) – the first sighting of the run, in levels with an alarm.</summary>
     public event Action<Character, string> OnAlarm;
 
+    // Events for anyone who wants to follow a run (the tests listen to these; the game doesn't know them).
+    /// <summary>A crew member took the diamond.</summary>
+    public event Action<Character> OnDiamondTaken;
+    /// <summary>A door, gate, grate or laser opened (a laser that only switched off for a while counts too).</summary>
+    public event Action<Door> OnDoorOpened;
+    /// <summary>The safe around the diamond opened.</summary>
+    public event Action OnSafeOpened;
+    /// <summary>A crew member climbed into the getaway van.</summary>
+    public event Action<Character> OnBoarded;
+
+    readonly HashSet<Character> hadDiamond = new HashSet<Character>();
+    readonly HashSet<Character> boarded = new HashSet<Character>();
+    readonly HashSet<Door> openDoors = new HashSet<Door>();
+    bool safeWasOpen;
+
     /// <summary>True once someone was seen in this run (the getaway can still succeed, noisily).</summary>
     public bool AlarmRaised { get; private set; }
 
@@ -103,6 +118,7 @@ public class RunClock : MonoBehaviour
             return;
         }
         foreach (ExitZone v in vans) v.Simulate(RunTime);
+        RaiseRunEvents();
 
         foreach (Guard g in guards)
             foreach (Character c in characters)
@@ -260,9 +276,34 @@ public class RunClock : MonoBehaviour
         RestoreActors();
     }
 
+    /// <summary>Compares this step with the last one and announces what changed (see the events above).</summary>
+    void RaiseRunEvents()
+    {
+        foreach (Character c in characters)
+        {
+            if (c.HasDiamond && hadDiamond.Add(c)) OnDiamondTaken?.Invoke(c);
+            if (c.Boarded && boarded.Add(c)) OnBoarded?.Invoke(c);
+        }
+        if (world == null) return;
+        foreach (Door d in world.Doors)
+        {
+            if (d.Kind == DoorKind.Vent) continue;
+            bool open = d.IsOpenAt(RunTime);
+            if (open && openDoors.Add(d)) OnDoorOpened?.Invoke(d);
+            else if (!open) openDoors.Remove(d);
+        }
+        bool safeOpen = world.Safe != null && world.Safe.IsOpenAt(RunTime);
+        if (safeOpen && !safeWasOpen) OnSafeOpened?.Invoke();
+        safeWasOpen = safeOpen;
+    }
+
     void RestoreActors()
     {
         AlarmRaised = false;
+        hadDiamond.Clear();
+        boarded.Clear();
+        openDoors.Clear();
+        safeWasOpen = false;
         foreach (Diamond d in diamonds) d.ResetState();
         foreach (ExitZone v in vans) v.ResetState();
         foreach (SecurityCamera cam in cameras) cam.ResetState();

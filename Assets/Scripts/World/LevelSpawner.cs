@@ -20,7 +20,7 @@ public class GuardRoute
 /// Reads the MapBuilder layout and creates an instance of the right prefab on
 /// every special character: '&' camera, '1'-'3' guard, '$' diamond, 'X' exit,
 /// 'P' team start, 'L' locked door, 'S' service door, 'V' vent, 'Z' laser,
-/// 'T' security terminal. Then hands everything to the RunClock.
+/// 'T' security terminal, 'W' double gate with its plates 'p', 'G' grate, 'E' exit door that opens from inside. Then hands everything to the RunClock.
 /// </summary>
 public class LevelSpawner : MonoBehaviour
 {
@@ -131,6 +131,7 @@ public class LevelSpawner : MonoBehaviour
 
                     case '$':
                         diamonds.Add(Instantiate(diamondPrefab, pos, Quaternion.identity, transform));
+                        World.DiamondCell = cell;
                         if (difficulty.HasSafe)
                         {
                             World.Safe = new Safe(cell, difficulty.SafeCode);
@@ -153,6 +154,10 @@ public class LevelSpawner : MonoBehaviour
                     case 'V': AddDoor(cell, DoorKind.Vent); break;
                     case 'Z': if (!securityOffForTesting) AddDoor(cell, DoorKind.Laser); break;
                     case 'T': World.Terminals.Add(cell); break;
+                    case 'W': AddDoor(cell, DoorKind.DualGate); break;
+                    case 'G': AddDoor(cell, DoorKind.Grate); break;
+                    case 'E': AddDoor(cell, DoorKind.Exit); break;
+                    case 'p': World.Plates.Add(cell); break;
                 }
             }
         }
