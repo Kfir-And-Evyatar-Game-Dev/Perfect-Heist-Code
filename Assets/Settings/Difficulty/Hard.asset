@@ -20,7 +20,7 @@ MonoBehaviour:
   lockSecondsBurglar: 5
   lockSecondsOthers: 12
   serviceDoorSeconds: 3
-  laserOffSeconds: 5
+  laserOffSeconds: 7
   terminalSeconds: 3
   distractSeconds: 4
   hasSafe: 1
