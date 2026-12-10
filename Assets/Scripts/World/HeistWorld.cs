@@ -26,12 +26,26 @@ public class HeistWorld
     public HeistWorld(DifficultySettings settings) { Settings = settings; }
 
     /// <summary>True when someone in the crew comes close enough to read the clue before time t.</summary>
-    public bool ClueFoundBefore(SafeClue clue, IList<Character> crew, float t)
+    public bool ClueFoundBefore(SafeClue clue, IList<Character> crew, float t) =>
+        FirstReading(clue, crew, out float when, out _) && when <= t;
+
+    /// <summary>
+    /// The first moment anyone in the crew reads the clue, and who. The crew talk by radio,
+    /// so a clue one of them reads is known to all of them from that moment.
+    /// </summary>
+    public bool FirstReading(SafeClue clue, IList<Character> crew, out float when, out Character who)
     {
+        when = float.PositiveInfinity;
+        who = null;
         foreach (Character c in crew)
-            for (float s = 0f; s <= t; s += ClueCheckStep)
-                if (Vector2.Distance(c.PositionAt(s), clue.cell) <= ClueReach) return true;
-        return false;
+            for (float s = 0f; s <= c.PlanEndTime + ClueCheckStep && s < when; s += ClueCheckStep)
+                if (Vector2.Distance(c.PositionAt(s), clue.cell) <= ClueReach)
+                {
+                    when = s;
+                    who = c;
+                    break;
+                }
+        return who != null;
     }
 
     public Door DoorAt(Vector2Int cell) => Doors.Find(d => d.Cell == cell);

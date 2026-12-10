@@ -331,9 +331,18 @@ public class PlanningUI : MonoBehaviour
 
         Character who = Selected;
         float at = who.PlanEndTime;
-        var lines = new List<(SafeClue, bool)>();
+        // The crew share what they read by radio: a clue anyone reads before this moment counts.
+        var lines = new List<(SafeClue, bool, string)>();
         foreach (SafeClue clue in spawner.World.Settings.Clues)
-            lines.Add((clue, spawner.World.ClueFoundBefore(clue, spawner.Characters, at)));
+        {
+            bool read = spawner.World.FirstReading(clue, spawner.Characters, out float when, out Character reader);
+            if (read && when <= at)
+                lines.Add((clue, true, $"{reader.DisplayName} read it by radio at second {when:0.0}"));
+            else if (read)
+                lines.Add((clue, false, $"{reader.DisplayName} reads it only at second {when:0.0} - wait at the safe until then"));
+            else
+                lines.Add((clue, false, $"nobody reads it yet - send someone past {clue.place}"));
+        }
         safeWindow.Show(who.DisplayName, lines, code =>
         {
             if (Selected != who) Select(who);

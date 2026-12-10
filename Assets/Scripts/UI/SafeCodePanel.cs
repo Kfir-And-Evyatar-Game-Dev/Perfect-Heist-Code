@@ -76,7 +76,7 @@ internal sealed class SafeCodePanel
     }
 
     /// <summary>Opens the window. <paramref name="clueLines"/>: one line per clue, found or not.</summary>
-    public void Show(string who, List<(SafeClue clue, bool found)> clueLines, Action<string> done)
+    public void Show(string who, List<(SafeClue clue, bool found, string note)> clueLines, Action<string> done)
     {
         onDone = done;
         typed = "";
@@ -84,10 +84,11 @@ internal sealed class SafeCodePanel
 
         var sb = new System.Text.StringBuilder();
         if (clueLines.Count == 0) sb.Append("No clues in this level.");
-        foreach (var (clue, found) in clueLines)
+        foreach (var (clue, found, note) in clueLines)
         {
-            if (found) sb.Append("• ").Append(clue.text).Append('\n');
-            else sb.Append($"<color=#{ColorUtility.ToHtmlStringRGB(HiddenColor)}>• ???  (not read yet - pass by {clue.place} earlier in the plan)</color>\n");
+            string grey = ColorUtility.ToHtmlStringRGB(HiddenColor);
+            if (found) sb.Append($"• {clue.text}  <color=#{grey}>({note})</color>\n");
+            else sb.Append($"<color=#{grey}>• ???  ({note})</color>\n");
         }
         clues.text = sb.ToString();
         clues.color = FoundColor;
