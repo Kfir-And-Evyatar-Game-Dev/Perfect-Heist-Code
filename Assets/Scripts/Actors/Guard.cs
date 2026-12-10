@@ -92,6 +92,9 @@ public class Guard : MonoBehaviour
     public bool IsDistractedBy(Character c, float t) =>
         !Alarmed && distractions.Exists(d => d.by == c && t >= d.noticeFrom && t < d.start + d.seconds);
 
+    /// <summary>True while the guard is talking to the Impostor: he is busy with her and sees no one at all.</summary>
+    public bool IsTalking(float t) => !Alarmed && DistractionAt(t).HasValue;
+
     Distraction? DistractionAt(float t)
     {
         foreach (Distraction d in distractions)

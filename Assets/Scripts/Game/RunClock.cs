@@ -106,7 +106,7 @@ public class RunClock : MonoBehaviour
 
         foreach (Guard g in guards)
             foreach (Character c in characters)
-                if (!c.Boarded && !g.IsDistractedBy(c, RunTime) && g.CanSee(c.DocPos))
+                if (!c.Boarded && !g.IsTalking(RunTime) && !g.IsDistractedBy(c, RunTime) && g.CanSee(c.DocPos))
                 {
                     ReportDetected(c, "the guard");
                     if (State != RunState.Running) return;
