@@ -58,7 +58,10 @@ public class PlanningUI : MonoBehaviour
     const float RowGap = 4f, BlockGap = 2f, BlockInset = 12f;
     const float SelectedRowAlpha = 0.10f, RowAlpha = 0.03f;
     const float NameRight = 12f, NameColumnWidth = 160f;
-    const float MinBlockWidth = 64f;           // short commands stay wide enough to read
+    const float MinBlockWidth = 64f;           // the tutorial's highlight around a short command
+    const float MinDrawnWidth = 4f;            // an instant command (Cam off) is still a visible line
+    const float MinLabelWidth = 18f;           // narrower blocks show no text (their name is in the hint)
+    const int MinLabelSize = 8;                // the label shrinks to fit its block down to this size
     const float OtherRowDim = 0.6f;            // blocks of the other characters are darker
     const int TimelineSeconds = 40, MarkEverySeconds = 5, MarkFontSize = 20;
     static readonly Vector2 MarkSize = new Vector2(60f, 26f);
@@ -553,7 +556,8 @@ public class PlanningUI : MonoBehaviour
 
             foreach (Command cmd in c.Plan)
             {
-                float width = Mathf.Max(cmd.Duration * pixelsPerSecond, MinBlockWidth);
+                // Exactly as long as the command: blocks never cover each other.
+                float width = Mathf.Max(cmd.Duration * pixelsPerSecond, MinDrawnWidth + BlockGap);
                 Color col = cmd.Problem != null ? ProblemBlockColor : BlockColor(cmd);
                 if (!selected) col *= OtherRowDim;
                 Image block = UIKit.NewImage(cmd.Label, timelineArea, col);
@@ -561,7 +565,14 @@ public class PlanningUI : MonoBehaviour
                 UIKit.Place(block.rectTransform, new Vector2(0, 1), new Vector2(0, 1),
                             new Vector2(cmd.StartTime * pixelsPerSecond, -i * rowHeight - RowGap), new Vector2(width - BlockGap, rowHeight - BlockInset));
                 string label = cmd is WaitCommand w ? $"Wait {w.Seconds:0}s" : cmd.Label;
-                UIKit.NewText(block.rectTransform, label, blockSize, TextAnchor.MiddleCenter, Color.white);
+                if (width >= MinLabelWidth)
+                {
+                    Text text = UIKit.NewText(block.rectTransform, label, blockSize, TextAnchor.MiddleCenter, Color.white);
+                    text.resizeTextForBestFit = true;
+                    text.resizeTextMinSize = MinLabelSize;
+                    text.resizeTextMaxSize = blockSize;
+                    text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                }
                 timelineItems.Add(block.gameObject);
             }
         }
