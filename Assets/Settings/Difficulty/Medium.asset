@@ -23,3 +23,15 @@ MonoBehaviour:
   laserOffSeconds: 6
   terminalSeconds: 3
   distractSeconds: 5
+  hasSafe: 1
+  safeSecondsBurglar: 6
+  safeSecondsOthers: 14
+  codeSeconds: 2
+  safeCode: '4815'
+  clues:
+  - cell: {x: 1, y: 1}
+    text: 'Terminal screen: 4 8 _ _'
+    place: the terminal in the locked room (top left)
+  - cell: {x: 14, y: 10}
+    text: 'Note: _ _ 1 5'
+    place: the note in the storage room

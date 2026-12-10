@@ -105,6 +105,9 @@ public class PlanningUI : MonoBehaviour
     public bool Ready { get; private set; }
     public bool PanelOpen => panel != null && panel.activeSelf;
 
+    /// <summary>True while the safe code window covers the screen.</summary>
+    public bool CodeWindowOpen => safeWindow != null && safeWindow.IsOpen;
+
     // Things the tutorial points at.
     public RectTransform RunButtonRect => (RectTransform)runButton.transform;
     public RectTransform DoneButtonRect => (RectTransform)doneButton.transform;
@@ -119,6 +122,7 @@ public class PlanningUI : MonoBehaviour
     Text statusText, panelName, failReason;
     Image panelPortrait;
     GameObject panel, failWindow;
+    SafeCodeWindow safeWindow;
     RectTransform topBarRect;
     RectTransform actionBar, timelineArea, playhead;
     Button runButton, doneButton;
@@ -291,6 +295,14 @@ public class PlanningUI : MonoBehaviour
         if (c.Role == CharacterRole.Impostor && spawner.Guards.Count > 0)
             AddAction("distract", "Distract", () => SetMode(PlanMode.ChooseGuard), SkillButtonWidth, SkillButtonColor);
 
+        // The safe around the diamond: cracked (no code) or opened with a code from the clues.
+        Safe safe = world.Safe;
+        if (safe != null)
+        {
+            string safeLabel = !safe.NeedsCode && c.Role == CharacterRole.Burglar ? "Crack safe" : "Open safe";
+            AddAction("safe", safeLabel, OpenSafe, UseButtonWidth, UseButtonColor);
+        }
+
         AddAction("undo", "Undo", Undo, UndoButtonWidth);
     }
 
@@ -300,6 +312,33 @@ public class PlanningUI : MonoBehaviour
         var le = b.gameObject.AddComponent<LayoutElement>();
         le.minWidth = le.preferredWidth = width;
         actionButtons[id] = b;
+    }
+
+    /// <summary>
+    /// "Open safe": without a code the command goes straight into the plan. With a code the
+    /// code window opens first, showing the clues the crew has read before this moment;
+    /// the command is added only when the player presses DONE (right code or not).
+    /// </summary>
+    void OpenSafe()
+    {
+        SetMode(PlanMode.None);
+        Safe safe = spawner.World.Safe;
+        if (!safe.NeedsCode)
+        {
+            AddCommand(new SafeCommand(null));
+            return;
+        }
+
+        Character who = Selected;
+        float at = who.PlanEndTime;
+        var lines = new List<(SafeClue, bool)>();
+        foreach (SafeClue clue in spawner.World.Settings.Clues)
+            lines.Add((clue, spawner.World.ClueFoundBefore(clue, spawner.Characters, at)));
+        safeWindow.Show(who.DisplayName, lines, code =>
+        {
+            if (Selected != who) Select(who);
+            AddCommand(new SafeCommand(code));
+        });
     }
 
     void AddWait(float seconds)
@@ -545,7 +584,7 @@ public class PlanningUI : MonoBehaviour
         if (cmd is MoveCommand) return MoveBlockColor;
         if (cmd is WaitCommand) return WaitBlockColor;
         if (cmd is DisableCameraCommand) return CameraBlockColor;
-        if (cmd is OpenDoorCommand || cmd is TerminalCommand) return DoorBlockColor;
+        if (cmd is OpenDoorCommand || cmd is TerminalCommand || cmd is SafeCommand) return DoorBlockColor;
         if (cmd is LaserOffCommand || cmd is DistractCommand) return SkillBlockColor;
         return OtherBlockColor;
     }
@@ -622,6 +661,7 @@ public class PlanningUI : MonoBehaviour
         playhead.sizeDelta = new Vector2(PlayheadWidth, 0);
 
         BuildFailWindow(root);
+        safeWindow = new SafeCodeWindow(root);
     }
 
     void BuildFailWindow(Transform root)

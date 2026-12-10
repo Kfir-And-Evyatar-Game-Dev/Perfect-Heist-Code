@@ -13,7 +13,26 @@ public class HeistWorld
     public readonly List<Guard> Guards = new List<Guard>();
     public DifficultySettings Settings { get; }
 
+    /// <summary>The safe around the diamond, or null when the diamond lies free (tutorial).</summary>
+    public Safe Safe { get; set; }
+
+    /// <summary>Sets off the alarm during the run (who, by what). Given by the LevelSpawner (RunClock.ReportDetected).</summary>
+    public System.Action<Character, string> RaiseAlarm { get; set; }
+
+    /// <summary>A crew member closer than this (cells) to a clue can read it.</summary>
+    const float ClueReach = 1.5f;
+    const float ClueCheckStep = 0.1f;      // seconds between two checked positions
+
     public HeistWorld(DifficultySettings settings) { Settings = settings; }
+
+    /// <summary>True when someone in the crew comes close enough to read the clue before time t.</summary>
+    public bool ClueFoundBefore(SafeClue clue, IList<Character> crew, float t)
+    {
+        foreach (Character c in crew)
+            for (float s = 0f; s <= t; s += ClueCheckStep)
+                if (Vector2.Distance(c.PositionAt(s), clue.cell) <= ClueReach) return true;
+        return false;
+    }
 
     public Door DoorAt(Vector2Int cell) => Doors.Find(d => d.Cell == cell);
 
@@ -31,6 +50,7 @@ public class HeistWorld
     {
         foreach (Door d in Doors) d.ClearOpenings();
         foreach (Guard g in Guards) g.ClearDistractions();
+        Safe?.ClearOpenings();
     }
 
     /// <summary>A summary of every opening and distraction, to see when laying out the plan has settled.</summary>
@@ -39,6 +59,7 @@ public class HeistWorld
         var sb = new System.Text.StringBuilder();
         foreach (Door d in Doors) sb.Append(d.OpeningsKey()).Append('|');
         foreach (Guard g in Guards) sb.Append(g.DistractionsKey()).Append('|');
+        if (Safe != null) sb.Append(Safe.OpeningsKey());
         return sb.ToString();
     }
 }

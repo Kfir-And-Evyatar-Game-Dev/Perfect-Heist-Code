@@ -23,3 +23,15 @@ MonoBehaviour:
   laserOffSeconds: 5
   terminalSeconds: 3
   distractSeconds: 4
+  hasSafe: 1
+  safeSecondsBurglar: 8
+  safeSecondsOthers: 18
+  codeSeconds: 2
+  safeCode: '3917'
+  clues:
+  - cell: {x: 8, y: 1}
+    text: 'Paintings: red 7, blue 3, green 9, yellow 1'
+    place: the paintings in the gallery
+  - cell: {x: 14, y: 10}
+    text: 'Note: the code goes from the coldest colour to the warmest'
+    place: the note in the storage room

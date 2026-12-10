@@ -88,6 +88,7 @@ public class LevelSpawner : MonoBehaviour
         clock.SetActors(characters, guards, cameras, diamonds, vans);
         clock.SetDifficulty(difficulty);
         clock.SetWorld(World);
+        World.RaiseAlarm = clock.ReportDetected;
         clock.ResetToPlanning();
     }
 
@@ -125,6 +126,7 @@ public class LevelSpawner : MonoBehaviour
 
                     case '$':
                         diamonds.Add(Instantiate(diamondPrefab, pos, Quaternion.identity, transform));
+                        if (difficulty.HasSafe) World.Safe = new Safe(cell, difficulty.SafeCode);
                         break;
 
                     case 'X':

@@ -23,3 +23,9 @@ MonoBehaviour:
   laserOffSeconds: 8
   terminalSeconds: 3
   distractSeconds: 6
+  hasSafe: 0
+  safeSecondsBurglar: 4
+  safeSecondsOthers: 10
+  codeSeconds: 2
+  safeCode: 
+  clues: []

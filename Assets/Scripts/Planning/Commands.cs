@@ -164,7 +164,73 @@ public class PickupCommand : Command
 {
     public override string Label => "Pick up";
     public override float Duration => 1f;
-    public override void Begin(Character character) => character.TryPickup();
+
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        Safe safe = character.World?.Safe;
+        if (safe != null && fromCell == safe.Cell && !safe.IsOpenAt(startTime))
+            Problem = "The safe is still closed then. Open it first (Open safe), or wait.";
+        return true;
+    }
+
+    public override void Begin(Character character)
+    {
+        Safe safe = character.World?.Safe;
+        if (safe != null && !safe.IsOpenAt(StartTime))
+        {
+            Debug.Log($"{character.DisplayName} tried to take the diamond, but the safe is closed.", character);
+            return;
+        }
+        character.TryPickup();
+    }
+}
+
+/// <summary>
+/// Open the safe, standing on or next to it. Without a code it is cracked (the Burglar is
+/// fast). With a code, the code chosen in the code window is typed in: the right one opens
+/// the safe, a wrong one sets off the alarm at once.
+/// </summary>
+public class SafeCommand : Command
+{
+    /// <summary>The code typed in (null when the safe has no code).</summary>
+    public readonly string Code;
+    float seconds;
+
+    public SafeCommand(string code) { Code = code; }
+
+    public override string Label => Code == null ? "Crack safe" : "Code " + Code;
+    public override float Duration => seconds;
+
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        HeistWorld world = character.World;
+        Safe safe = world?.Safe;
+        if (safe == null)
+        {
+            Problem = "There is no safe in this level.";
+            return true;
+        }
+        DifficultySettings rules = world.Settings;
+        if (safe.NeedsCode) seconds = rules.CodeSeconds;
+        else seconds = character.Role == CharacterRole.Burglar ? rules.SafeSecondsBurglar : rules.SafeSecondsOthers;
+        if (!NextTo(fromCell, safe.Cell)) Problem = $"{character.DisplayName} must stand at the safe first.";
+        return true;
+    }
+
+    public override void ApplyEffects(Character character)
+    {
+        Safe safe = character.World.Safe;
+        if (safe.Accepts(Code)) safe.OpenAt(EndTime);
+    }
+
+    public override void Begin(Character character)
+    {
+        HeistWorld world = character.World;
+        if (world?.Safe == null || world.Safe.Accepts(Code)) return;
+        world.RaiseAlarm?.Invoke(character, "the safe's alarm - wrong code");
+    }
 }
 
 /// <summary>

@@ -1,5 +1,17 @@
 using UnityEngine;
 
+/// <summary>A clue to the safe code, written somewhere on the map (a note, a terminal screen, paintings).</summary>
+[System.Serializable]
+public class SafeClue
+{
+    [Tooltip("The cell to stand on or next to, to read it.")]
+    public Vector2Int cell;
+    [Tooltip("What the crew member reads there.")]
+    public string text;
+    [Tooltip("Where it is, in words (shown in the code window before it is found).")]
+    public string place;
+}
+
 /// <summary>
 /// The rules of one difficulty level (Level_Design.md, "DifficultySettings" table):
 /// how strong the security is and how long every action takes. The map stays the same;
@@ -41,6 +53,33 @@ public class DifficultySettings : ScriptableObject
 
     [Tooltip("How long the Impostor keeps a guard talking (he stops and looks only at her).")]
     [SerializeField, Min(0f)] float distractSeconds = 6f;
+
+    [Header("Safe (the diamond is locked in it)")]
+    [Tooltip("Off = the diamond lies free (tutorial).")]
+    [SerializeField] bool hasSafe = true;
+
+    [Tooltip("Seconds the Burglar needs to crack the safe when it has no code.")]
+    [SerializeField, Min(0f)] float safeSecondsBurglar = 4f;
+
+    [Tooltip("Seconds anyone else needs to crack the safe when it has no code.")]
+    [SerializeField, Min(0f)] float safeSecondsOthers = 10f;
+
+    [Tooltip("Seconds to type the code in.")]
+    [SerializeField, Min(0f)] float codeSeconds = 2f;
+
+    [Tooltip("The safe's code. Empty = no code, it is cracked instead. A wrong code sets off the alarm.")]
+    [SerializeField] string safeCode = "";
+
+    [Tooltip("Where the clues to the code are. A clue shows in the code window only if someone in the crew passed by it earlier in the plan.")]
+    [SerializeField] SafeClue[] clues = new SafeClue[0];
+
+    public bool HasSafe { get => hasSafe; set => hasSafe = value; }
+    public float SafeSecondsBurglar { get => safeSecondsBurglar; set => safeSecondsBurglar = value; }
+    public float SafeSecondsOthers { get => safeSecondsOthers; set => safeSecondsOthers = value; }
+    public float CodeSeconds { get => codeSeconds; set => codeSeconds = value; }
+    public string SafeCode { get => safeCode; set => safeCode = value; }
+    public SafeClue[] Clues { get => clues; set => clues = value; }
+    public bool NeedsCode => !string.IsNullOrEmpty(safeCode);
 
     public float CameraRadius { get => cameraRadius; set => cameraRadius = value; }
     public float LockSecondsBurglar { get => lockSecondsBurglar; set => lockSecondsBurglar = value; }
