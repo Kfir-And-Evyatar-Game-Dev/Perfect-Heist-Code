@@ -34,19 +34,47 @@ internal sealed class PlanningMapPreview
         foreach (Character character in spawner.Characters) CreatePath(character);
         CreateGuardRoutes();
         CreateCellMarkers();
+        CreateTargetMarkers();
     }
 
     public void SetMode(PlanMode mode)
     {
         foreach (SpriteRenderer marker in cellMarkers) marker.enabled = mode == PlanMode.ChooseCell;
         foreach (SpriteRenderer marker in cameraMarkers) marker.enabled = mode == PlanMode.ChooseCamera;
+        foreach (var pair in targetMarkers)
+            foreach (SpriteRenderer marker in pair.Value) marker.enabled = mode == pair.Key;
     }
 
     public void UpdateHighlights(float time)
     {
         float pulse = PulseBase + PulseRange * Mathf.Sin(time * PulseSpeed);
         foreach (SpriteRenderer marker in cellMarkers) marker.color = new Color(1f, 1f, 1f, pulse);
-        foreach (SpriteRenderer marker in cameraMarkers) marker.color = new Color(CameraMarkerColor.r, CameraMarkerColor.g, CameraMarkerColor.b, pulse + CameraMarkerExtraAlpha);
+        var targetColor = new Color(CameraMarkerColor.r, CameraMarkerColor.g, CameraMarkerColor.b, pulse + CameraMarkerExtraAlpha);
+        foreach (SpriteRenderer marker in cameraMarkers) marker.color = targetColor;
+        foreach (var pair in targetMarkers)
+            foreach (SpriteRenderer marker in pair.Value) marker.color = targetColor;
+    }
+
+    /// <summary>Highlights on the doors and terminals ("Open/Use") and on the lasers ("Laser off").</summary>
+    readonly Dictionary<PlanMode, List<SpriteRenderer>> targetMarkers = new Dictionary<PlanMode, List<SpriteRenderer>>
+    {
+        [PlanMode.ChooseDoor] = new List<SpriteRenderer>(),
+        [PlanMode.ChooseLaser] = new List<SpriteRenderer>(),
+    };
+
+    void CreateTargetMarkers()
+    {
+        HeistWorld world = spawner.World;
+        if (world == null) return;
+        foreach (Door d in world.Doors)
+        {
+            if (d.Kind == DoorKind.Lock || d.Kind == DoorKind.Service)
+                targetMarkers[PlanMode.ChooseDoor].Add(NewMarker("Door marker", map.DocToWorld(d.Cell), CameraMarkerSize));
+            if (d.Kind == DoorKind.Laser)
+                targetMarkers[PlanMode.ChooseLaser].Add(NewMarker("Laser marker", map.DocToWorld(d.Cell), CameraMarkerSize));
+        }
+        foreach (Vector2Int t in world.Terminals)
+            targetMarkers[PlanMode.ChooseDoor].Add(NewMarker("Terminal marker", map.DocToWorld(t), CameraMarkerSize));
     }
 
     void CreatePath(Character c)

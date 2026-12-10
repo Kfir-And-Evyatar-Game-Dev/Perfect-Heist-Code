@@ -24,7 +24,31 @@ public class DifficultySettings : ScriptableObject
     [Header("Abilities (seconds)")]
     [SerializeField, Min(0f)] float cameraDisableSeconds = 8f;
 
+    [Tooltip("Seconds the Burglar needs to pick a lock.")]
+    [SerializeField, Min(0f)] float lockSecondsBurglar = 3f;
+
+    [Tooltip("Seconds anyone else needs to pick a lock.")]
+    [SerializeField, Min(0f)] float lockSecondsOthers = 8f;
+
+    [Tooltip("Seconds the Technician needs to open a service door.")]
+    [SerializeField, Min(0f)] float serviceDoorSeconds = 2f;
+
+    [Tooltip("How long a laser stays off after the Technician cuts it.")]
+    [SerializeField, Min(0f)] float laserOffSeconds = 8f;
+
+    [Tooltip("Seconds at a security terminal to switch every laser off for good.")]
+    [SerializeField, Min(0f)] float terminalSeconds = 3f;
+
+    [Tooltip("How long the Impostor keeps a guard talking (he stops and looks only at her).")]
+    [SerializeField, Min(0f)] float distractSeconds = 6f;
+
     public float CameraRadius { get => cameraRadius; set => cameraRadius = value; }
+    public float LockSecondsBurglar { get => lockSecondsBurglar; set => lockSecondsBurglar = value; }
+    public float LockSecondsOthers { get => lockSecondsOthers; set => lockSecondsOthers = value; }
+    public float ServiceDoorSeconds { get => serviceDoorSeconds; set => serviceDoorSeconds = value; }
+    public float LaserOffSeconds { get => laserOffSeconds; set => laserOffSeconds = value; }
+    public float TerminalSeconds { get => terminalSeconds; set => terminalSeconds = value; }
+    public float DistractSeconds { get => distractSeconds; set => distractSeconds = value; }
     public float SecondsToCapture { get => secondsToCapture; set => secondsToCapture = value; }
     public float GuardChaseSpeed { get => guardChaseSpeed; set => guardChaseSpeed = value; }
     public float RunTimeLimit { get => runTimeLimit; set => runTimeLimit = value; }

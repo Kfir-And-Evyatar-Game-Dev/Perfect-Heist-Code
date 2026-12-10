@@ -17,3 +17,9 @@ MonoBehaviour:
   guardChaseSpeed: 3
   runTimeLimit: 0
   cameraDisableSeconds: 8
+  lockSecondsBurglar: 3
+  lockSecondsOthers: 8
+  serviceDoorSeconds: 2
+  laserOffSeconds: 8
+  terminalSeconds: 3
+  distractSeconds: 6

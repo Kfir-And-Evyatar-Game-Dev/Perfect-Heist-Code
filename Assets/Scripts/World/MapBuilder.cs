@@ -142,6 +142,10 @@ public class MapBuilder : MonoBehaviour
     /// </summary>
     public List<Vector2Int> FindPath(Vector2Int from, Vector2Int to) => GridMath.FindPath(Rows, from, to);
 
+    /// <summary>Shortest path that also avoids closed doors (see GridMath.FindPath).</summary>
+    public List<Vector2Int> FindPath(Vector2Int from, Vector2Int to, System.Func<Vector2Int, int, bool> blocked) =>
+        GridMath.FindPath(Rows, from, to, blocked);
+
     /// <summary>True when the point (document coordinates) is inside a wall as it is drawn.</summary>
     public bool IsWallAt(Vector2 p) => GridMath.IsWallAt(Rows, p, thinWalls, wallThickness);
 

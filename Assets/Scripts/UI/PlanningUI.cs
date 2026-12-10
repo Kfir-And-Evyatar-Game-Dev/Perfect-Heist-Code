@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>What the next tap on the map means.</summary>
-public enum PlanMode { None, ChooseCell, ChooseCamera }
+public enum PlanMode { None, ChooseCell, ChooseCamera, ChooseDoor, ChooseLaser, ChooseGuard }
 
 /// <summary>
 /// The planning screen. At first only the map is shown. Tapping a character on the
@@ -45,9 +45,12 @@ public class PlanningUI : MonoBehaviour
     static readonly Vector2 DoneButtonSize = new Vector2(240f, 90f);
     const float TimelineLeft = 200f;           // room for the character names
     const float PlayheadWidth = 4f;
-    const float WalkButtonWidth = 170f, WaitButtonWidth = 180f, PickupButtonWidth = 170f, CameraButtonWidth = 220f, UndoButtonWidth = 140f;
+    const float WalkButtonWidth = 130f, WaitButtonWidth = 150f, PickupButtonWidth = 150f, UndoButtonWidth = 120f;
+    const float UseButtonWidth = 170f, SkillButtonWidth = 190f;
     const float ShortWait = 1f, LongWait = 5f;
     static readonly Color CameraButtonColor = new Color(0.65f, 0.2f, 0.2f);
+    static readonly Color UseButtonColor = new Color(0.45f, 0.32f, 0.15f), SkillButtonColor = new Color(0.5f, 0.25f, 0.55f);
+    const float GuardTapRadius = 1.1f;
 
     // Timeline rows and blocks.
     const int MaxNameFontSize = 26, MaxBlockFontSize = 22;
@@ -80,6 +83,8 @@ public class PlanningUI : MonoBehaviour
     static readonly Color TechnicianColor = new Color(1f, 0.45f, 0.7f), OtherRoleColor = new Color(1f, 0.85f, 0.25f);
     static readonly Color MoveBlockColor = new Color(0.25f, 0.45f, 0.78f), WaitBlockColor = new Color(0.38f, 0.38f, 0.44f);
     static readonly Color CameraBlockColor = new Color(0.8f, 0.25f, 0.25f), OtherBlockColor = new Color(0.85f, 0.65f, 0.15f);
+    static readonly Color DoorBlockColor = new Color(0.6f, 0.4f, 0.2f), SkillBlockColor = new Color(0.6f, 0.3f, 0.65f);
+    static readonly Color ProblemBlockColor = new Color(0.9f, 0.1f, 0.1f);
 
     [SerializeField, Min(0f)] float winScreenDelay = 1.2f;
 
@@ -167,7 +172,10 @@ public class PlanningUI : MonoBehaviour
         panelPortrait.sprite = c.Body != null ? c.Body.sprite : null;
         BuildActionButtons(c);
         RefreshAll();
-        SetStatus(c.DisplayName + ": add actions with the buttons below.");
+        bool vents = spawner.World.Doors.Exists(d => d.Kind == DoorKind.Vent);
+        SetStatus(c.Role == CharacterRole.Sneak && vents
+            ? "Sneak: the only one who fits through vents - just walk through them."
+            : c.DisplayName + ": add actions with the buttons below.");
     }
 
     public void ClosePanel()
@@ -185,6 +193,9 @@ public class PlanningUI : MonoBehaviour
         mapPreview.SetMode(mode);
         if (mode == PlanMode.ChooseCell) SetStatus("Tap a cell on the map to walk there.");
         if (mode == PlanMode.ChooseCamera) SetStatus("Tap the camera you want to switch off.");
+        if (mode == PlanMode.ChooseDoor) SetStatus("Tap a door or a security terminal next to " + Selected.DisplayName + ".");
+        if (mode == PlanMode.ChooseLaser) SetStatus("Tap the laser next to the Technician.");
+        if (mode == PlanMode.ChooseGuard) SetStatus("Tap the guard to distract (drag the timeline to see where he is).");
     }
 
     /// <summary>A tap on the map (from MapTapCatcher).</summary>
@@ -210,6 +221,44 @@ public class PlanningUI : MonoBehaviour
             return;
         }
 
+        HeistWorld world = spawner.World;
+        if (Mode == PlanMode.ChooseDoor)
+        {
+            if (world.IsTerminal(cell))
+            {
+                SetMode(PlanMode.None);
+                AddCommand(new TerminalCommand(cell));
+                return;
+            }
+            Door door = world.DoorAt(cell);
+            if (door == null || door.Kind == DoorKind.Vent || door.Kind == DoorKind.Laser)
+            {
+                SetStatus("Tap a locked door, a service door or a terminal.");
+                return;
+            }
+            SetMode(PlanMode.None);
+            AddCommand(new OpenDoorCommand(door));
+            return;
+        }
+
+        if (Mode == PlanMode.ChooseLaser)
+        {
+            Door laser = world.DoorAt(cell);
+            if (laser == null || laser.Kind != DoorKind.Laser) { SetStatus("Tap a laser."); return; }
+            SetMode(PlanMode.None);
+            AddCommand(new LaserOffCommand(laser));
+            return;
+        }
+
+        if (Mode == PlanMode.ChooseGuard)
+        {
+            Guard guard = spawner.Guards.Find(g => Vector2.Distance(g.DocPos, cell) < GuardTapRadius);
+            if (guard == null) { SetStatus("Tap a guard."); return; }
+            SetMode(PlanMode.None);
+            AddCommand(new DistractCommand(guard));
+            return;
+        }
+
         Character tapped = spawner.Characters.Find(c => Vector2.Distance(c.DocPos, cell) < CharacterTapRadius);
         if (tapped != null) Select(tapped);
     }
@@ -226,9 +275,21 @@ public class PlanningUI : MonoBehaviour
         AddAction("wait5", $"Wait +{LongWait:0}s", () => AddWait(LongWait), WaitButtonWidth);
         AddAction("pickup", "Pick up", () => AddCommand(new PickupCommand()), PickupButtonWidth);
 
+        // Doors and terminals: anyone can pick a lock (the Burglar fast) or use a terminal.
+        // Buttons only show up when the level has something for them to act on.
+        HeistWorld world = spawner.World;
+        bool hasDoors = world.Terminals.Count > 0 ||
+                        world.Doors.Exists(d => d.Kind == DoorKind.Lock || d.Kind == DoorKind.Service);
+        string useLabel = c.Role == CharacterRole.Burglar ? "Pick lock" : "Open/Use";
+        if (hasDoors) AddAction("use", useLabel, () => SetMode(PlanMode.ChooseDoor), UseButtonWidth, UseButtonColor);
+
         // Special skills: only the characters who have them get the button.
         if (c.Role == CharacterRole.Hacker)
-            AddAction("camera", "Camera off", () => SetMode(PlanMode.ChooseCamera), CameraButtonWidth, CameraButtonColor);
+            AddAction("camera", "Camera off", () => SetMode(PlanMode.ChooseCamera), SkillButtonWidth, CameraButtonColor);
+        if (c.Role == CharacterRole.Technician && world.Doors.Exists(d => d.Kind == DoorKind.Laser))
+            AddAction("laser", "Laser off", () => SetMode(PlanMode.ChooseLaser), SkillButtonWidth, SkillButtonColor);
+        if (c.Role == CharacterRole.Impostor && spawner.Guards.Count > 0)
+            AddAction("distract", "Distract", () => SetMode(PlanMode.ChooseGuard), SkillButtonWidth, SkillButtonColor);
 
         AddAction("undo", "Undo", Undo, UndoButtonWidth);
     }
@@ -254,12 +315,11 @@ public class PlanningUI : MonoBehaviour
     void AddCommand(Command cmd)
     {
         Selected.Plan.Add(cmd);
-        if (!Selected.PreparePlan())
-        {
-            Selected.Plan.RemoveAt(Selected.Plan.Count - 1);
-            SetStatus("That isn't possible from there.");
-        }
+        bool placed = PlanLayout.PrepareAll(spawner.Characters, spawner.World);
+        string problem = placed ? cmd.Problem : "That isn't possible from there.";
+        if (problem != null) Selected.Plan.RemoveAt(Selected.Plan.Count - 1);
         PlanChanged();
+        if (problem != null) SetStatus(problem);
     }
 
     void Undo()
@@ -279,8 +339,19 @@ public class PlanningUI : MonoBehaviour
 
     public void PlanChanged()
     {
-        foreach (Character c in spawner.Characters) c.PreparePlan();
+        PlanLayout.PrepareAll(spawner.Characters, spawner.World);
         RefreshAll();
+        Command broken = FirstProblem();
+        if (broken != null) SetStatus("Red step: " + broken.Problem);
+    }
+
+    /// <summary>A command that an earlier change broke (for example, the door it needs now opens later).</summary>
+    Command FirstProblem()
+    {
+        foreach (Character c in spawner.Characters)
+            foreach (Command cmd in c.Plan)
+                if (cmd.Problem != null) return cmd;
+        return null;
     }
 
     void RefreshAll()
@@ -418,7 +489,7 @@ public class PlanningUI : MonoBehaviour
             foreach (Command cmd in c.Plan)
             {
                 float width = Mathf.Max(cmd.Duration * pixelsPerSecond, MinBlockWidth);
-                Color col = BlockColor(cmd);
+                Color col = cmd.Problem != null ? ProblemBlockColor : BlockColor(cmd);
                 if (!selected) col *= OtherRowDim;
                 Image block = UIKit.NewImage(cmd.Label, timelineArea, col);
                 block.raycastTarget = false; // presses go to the scrubber underneath
@@ -474,6 +545,8 @@ public class PlanningUI : MonoBehaviour
         if (cmd is MoveCommand) return MoveBlockColor;
         if (cmd is WaitCommand) return WaitBlockColor;
         if (cmd is DisableCameraCommand) return CameraBlockColor;
+        if (cmd is OpenDoorCommand || cmd is TerminalCommand) return DoorBlockColor;
+        if (cmd is LaserOffCommand || cmd is DistractCommand) return SkillBlockColor;
         return OtherBlockColor;
     }
 

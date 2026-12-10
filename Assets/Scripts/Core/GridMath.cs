@@ -27,11 +27,21 @@ public static class GridMath
     /// Shortest 4-direction path between two cells (breadth-first search).
     /// Includes both ends. Returns null when the target can't be reached.
     /// </summary>
-    public static List<Vector2Int> FindPath(string[] rows, Vector2Int from, Vector2Int to)
+    public static List<Vector2Int> FindPath(string[] rows, Vector2Int from, Vector2Int to) =>
+        FindPath(rows, from, to, null);
+
+    /// <summary>
+    /// Shortest path that also avoids the cells <paramref name="blocked"/> says are closed.
+    /// Its second argument is the number of steps from the start, so a door that opens
+    /// later can be closed for an early arrival and open for a late one.
+    /// </summary>
+    public static List<Vector2Int> FindPath(string[] rows, Vector2Int from, Vector2Int to,
+                                            System.Func<Vector2Int, int, bool> blocked)
     {
         if (!IsWalkable(rows, from) || !IsWalkable(rows, to)) return null;
 
         var cameFrom = new Dictionary<Vector2Int, Vector2Int> { [from] = from };
+        var steps = new Dictionary<Vector2Int, int> { [from] = 0 };
         var queue = new Queue<Vector2Int>();
         queue.Enqueue(from);
 
@@ -42,11 +52,11 @@ public static class GridMath
             foreach (Vector2Int d in Directions)
             {
                 Vector2Int next = cell + d;
-                if (IsWalkable(rows, next) && !cameFrom.ContainsKey(next))
-                {
-                    cameFrom[next] = cell;
-                    queue.Enqueue(next);
-                }
+                if (!IsWalkable(rows, next) || cameFrom.ContainsKey(next)) continue;
+                if (blocked != null && blocked(next, steps[cell] + 1)) continue;
+                cameFrom[next] = cell;
+                steps[next] = steps[cell] + 1;
+                queue.Enqueue(next);
             }
         }
 

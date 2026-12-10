@@ -68,6 +68,29 @@ public class GridMathTests
     }
 
     [Test]
+    public void FindPath_ClosedDoor_GoesTheOtherWayAround()
+    {
+        var door = new Vector2Int(2, 1); // the short way from (1,1) to (3,1) along the top row
+        List<Vector2Int> path = GridMath.FindPath(Room, new Vector2Int(1, 1), new Vector2Int(3, 1), (cell, steps) => cell == door);
+
+        Assert.IsNotNull(path);
+        CollectionAssert.DoesNotContain(path, door);
+        Assert.AreEqual(7, path.Count); // around the pillar: down, across the bottom, up
+    }
+
+    [Test]
+    public void FindPath_DoorThatOpensInTime_IsUsed()
+    {
+        // The door is shut for the first step only; the walker reaches it on step 1, so it's
+        // shut then. When it opens from step 1 on, the short way is used.
+        var door = new Vector2Int(2, 1);
+        var from = new Vector2Int(1, 1);
+        var to = new Vector2Int(3, 1);
+        Assert.AreEqual(7, GridMath.FindPath(Room, from, to, (cell, steps) => cell == door && steps < 2).Count);
+        Assert.AreEqual(3, GridMath.FindPath(Room, from, to, (cell, steps) => cell == door && steps < 1).Count);
+    }
+
+    [Test]
     public void IsWallAt_ThinWalls_OnlyTheBarIsSolid()
     {
         // The pillar is a lone wall cell: only its small centre post blocks.

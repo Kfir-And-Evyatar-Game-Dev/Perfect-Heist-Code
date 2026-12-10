@@ -55,6 +55,14 @@ public class RunClock : MonoBehaviour
     /// <summary>The level's rules: alarm timer, guard running speed and time limit.</summary>
     public void SetDifficulty(DifficultySettings settings) => difficulty = settings;
 
+    HeistWorld world;
+
+    /// <summary>The doors, lasers and terminals. A crew member inside a closed door or a live laser is stopped.</summary>
+    public void SetWorld(HeistWorld w) => world = w;
+
+    [Tooltip("A crew member closer than this (cells) to the middle of a closed door or a live laser is in it.")]
+    [SerializeField, Min(0f)] float doorReach = 0.45f;
+
     readonly List<Character> characters = new List<Character>();
     readonly List<Guard> guards = new List<Guard>();
     readonly List<SecurityCamera> cameras = new List<SecurityCamera>();
@@ -98,11 +106,13 @@ public class RunClock : MonoBehaviour
 
         foreach (Guard g in guards)
             foreach (Character c in characters)
-                if (!c.Boarded && g.CanSee(c.DocPos))
+                if (!c.Boarded && !g.IsDistractedBy(c, RunTime) && g.CanSee(c.DocPos))
                 {
                     ReportDetected(c, "the guard");
                     if (State != RunState.Running) return;
                 }
+
+        if (CheckDoors()) return;
 
         if (AlarmRaised && CheckCaught()) return;
 
@@ -114,6 +124,33 @@ public class RunClock : MonoBehaviour
         }
 
         CheckFinished();
+    }
+
+    /// <summary>
+    /// Someone walked into a door that is still shut (the run fails), or through a live
+    /// laser (the alarm goes off). Plans made on the planning screen avoid both, unless a
+    /// later change took away the command that opened the way.
+    /// </summary>
+    bool CheckDoors()
+    {
+        if (world == null) return false;
+        foreach (Character c in characters)
+        {
+            if (c.Boarded) continue;
+            foreach (Door d in world.Doors)
+            {
+                if (Vector2.Distance(c.DocPos, d.Cell) > doorReach || !d.Blocks(c.Role, RunTime)) continue;
+                if (d.Kind == DoorKind.Laser)
+                {
+                    ReportDetected(c, "a laser beam");
+                    if (State != RunState.Running) return true;
+                    continue;
+                }
+                End(false, $"{c.DisplayName} walked into the closed {d.Title} at second {RunTime:0.0}.");
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>During an alarm: a guard reached someone, or the time to get out ran out.</summary>
@@ -136,8 +173,7 @@ public class RunClock : MonoBehaviour
 
     public void StartRun()
     {
-        foreach (Character c in characters)
-            if (!c.PreparePlan()) return;
+        if (!PlanLayout.PrepareAll(characters, world)) return;
 
         RestoreActors();
         RunTime = 0f;

@@ -19,7 +19,8 @@ public class GuardRoute
 /// <summary>
 /// Reads the MapBuilder layout and creates an instance of the right prefab on
 /// every special character: '&' camera, '1'-'3' guard, '$' diamond, 'X' exit,
-/// 'P' team start. Then hands everything to the RunClock.
+/// 'P' team start, 'L' locked door, 'S' service door, 'V' vent, 'Z' laser,
+/// 'T' security terminal. Then hands everything to the RunClock.
 /// </summary>
 public class LevelSpawner : MonoBehaviour
 {
@@ -66,6 +67,9 @@ public class LevelSpawner : MonoBehaviour
     public RunClock Clock => clock;
     public DifficultySettings Difficulty => difficulty;
 
+    /// <summary>Doors, lasers, terminals and guards: what the crew's commands act on.</summary>
+    public HeistWorld World { get; private set; }
+
     /// <summary>The player's choices from the menus. Given by ScreenBootstrap; null when the scene is started in a test.</summary>
     public HeistSession Session { get; set; }
     /// <summary>How long "Camera off" lasts, including the live event bonus (LiveConfig).</summary>
@@ -77,10 +81,13 @@ public class LevelSpawner : MonoBehaviour
     void Start()
     {
         map.EnableWallCollisions3D();
+        World = new HeistWorld(difficulty);
         Spawn();
+        World.Guards.AddRange(guards);
         if (useDemoPlan) ApplyDemoPlan();
         clock.SetActors(characters, guards, cameras, diamonds, vans);
         clock.SetDifficulty(difficulty);
+        clock.SetWorld(World);
         clock.ResetToPlanning();
     }
 
@@ -129,6 +136,12 @@ public class LevelSpawner : MonoBehaviour
                     case 'P':
                         start = cell;
                         break;
+
+                    case 'L': AddDoor(cell, DoorKind.Lock); break;
+                    case 'S': AddDoor(cell, DoorKind.Service); break;
+                    case 'V': AddDoor(cell, DoorKind.Vent); break;
+                    case 'Z': AddDoor(cell, DoorKind.Laser); break;
+                    case 'T': World.Terminals.Add(cell); break;
                 }
             }
         }
@@ -141,9 +154,17 @@ public class LevelSpawner : MonoBehaviour
             if (!map.IsWalkable(cell)) cell = start;
 
             Character c = Instantiate(characterPrefab, map.DocToWorld(cell), Quaternion.identity, transform);
-            c.Init(map, crew[i], cell);
+            c.Init(map, crew[i], cell, World);
             characters.Add(c);
         }
+    }
+
+    void AddDoor(Vector2Int cell, DoorKind kind)
+    {
+        var door = new GameObject().AddComponent<Door>();
+        door.transform.SetParent(transform, false);
+        door.Init(map, cell, kind, clock);
+        World.Doors.Add(door);
     }
 
     /// <summary>
@@ -222,8 +243,7 @@ public class LevelSpawner : MonoBehaviour
         sneak.Plan.Add(new MoveCommand(DemoBeforeExit));
         sneak.Plan.Add(new MoveCommand(exit));
 
-        hacker.PreparePlan();
-        sneak.PreparePlan();
+        PlanLayout.PrepareAll(characters, World);
     }
 
     public Vector2Int FindCell(char ch)

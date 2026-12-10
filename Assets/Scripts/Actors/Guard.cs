@@ -70,6 +70,48 @@ public class Guard : MonoBehaviour
 
     public bool Alarmed => alarmStart >= 0f;
 
+    /// <summary>The Impostor keeps the guard talking: he stands still and looks at her.</summary>
+    struct Distraction
+    {
+        public float start, seconds;
+        public Character by;
+        public Vector2 lookAt;
+    }
+
+    readonly List<Distraction> distractions = new List<Distraction>();
+
+    public void ClearDistractions() => distractions.Clear();
+
+    /// <summary>From <paramref name="start"/> the guard stops for <paramref name="seconds"/> and looks at <paramref name="lookAt"/>.</summary>
+    public void AddDistraction(float start, float seconds, Character by, Vector2 lookAt) =>
+        distractions.Add(new Distraction { start = start, seconds = seconds, by = by, lookAt = lookAt });
+
+    /// <summary>True while this character is talking to the guard (he doesn't report her).</summary>
+    public bool IsDistractedBy(Character c, float t) =>
+        !Alarmed && distractions.Exists(d => d.by == c && t >= d.start && t < d.start + d.seconds);
+
+    Distraction? DistractionAt(float t)
+    {
+        foreach (Distraction d in distractions)
+            if (t >= d.start && t < d.start + d.seconds) return d;
+        return null;
+    }
+
+    /// <summary>The patrol is paused while the guard talks, then goes on from where he stopped.</summary>
+    float PatrolTime(float t)
+    {
+        float patrol = t;
+        foreach (Distraction d in distractions) patrol -= Mathf.Clamp(t - d.start, 0f, d.seconds);
+        return patrol;
+    }
+
+    public string DistractionsKey()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (Distraction d in distractions) sb.Append(d.start.ToString("0.000")).Append('+').Append(d.seconds.ToString("0.000")).Append(';');
+        return sb.ToString();
+    }
+
     /// <summary>
     /// Called by the RunClock when the alarm goes off at time t: the guard runs the
     /// shortest way (around walls) from where he is now to the cell where someone was seen.
@@ -181,25 +223,17 @@ public class Guard : MonoBehaviour
         {
             ChaseAt(t);
         }
-        else if (schedule.Count == 0)
-        {
-            DocPos = pointA;
-            Facing = route.stationaryFacing.normalized;
-        }
         else
         {
-            float phase = Mathf.Repeat(t, Mathf.Max(MinPeriod, route.period));
-            Segment s = schedule[schedule.Count - 1];
-            foreach (Segment seg in schedule)
+            PatrolPose(PatrolTime(t), out Vector2 pos, out Vector2 facing, out walking);
+            DocPos = pos;
+            Facing = facing;
+            if (DistractionAt(t) is Distraction d)
             {
-                s = seg;
-                if (phase < seg.duration) break;
-                phase -= seg.duration;
+                Vector2 toHer = d.lookAt - pos;
+                if (toHer.sqrMagnitude > NoDirection) Facing = toHer.normalized;
+                walking = false;
             }
-            float p = s.duration > 0f ? Mathf.Clamp01(phase / s.duration) : 1f;
-            DocPos = Vector2.Lerp(s.from, s.to, p);
-            Facing = WalkMath.Turn(s.faceFrom, s.faceTo, p);
-            walking = s.walk;
         }
 
         transform.position = map.DocToWorld(DocPos);
@@ -212,6 +246,36 @@ public class Guard : MonoBehaviour
             var worldFacing = new Vector3(Facing.x, -Facing.y, 0f); // document y points down
             facingVisual.up = imageFacesDown ? -worldFacing : worldFacing;
         }
+    }
+
+    /// <summary>Where the guard is at run time t on his patrol (without moving him; no alarm).</summary>
+    public Vector2 PositionAt(float t)
+    {
+        PatrolPose(PatrolTime(t), out Vector2 pos, out _, out _);
+        return pos;
+    }
+
+    void PatrolPose(float patrolTime, out Vector2 pos, out Vector2 facing, out bool isWalking)
+    {
+        isWalking = false;
+        if (schedule.Count == 0)
+        {
+            pos = pointA;
+            facing = route.stationaryFacing.normalized;
+            return;
+        }
+        float phase = Mathf.Repeat(patrolTime, Mathf.Max(MinPeriod, route.period));
+        Segment s = schedule[schedule.Count - 1];
+        foreach (Segment seg in schedule)
+        {
+            s = seg;
+            if (phase < seg.duration) break;
+            phase -= seg.duration;
+        }
+        float p = s.duration > 0f ? Mathf.Clamp01(phase / s.duration) : 1f;
+        pos = Vector2.Lerp(s.from, s.to, p);
+        facing = WalkMath.Turn(s.faceFrom, s.faceTo, p);
+        isWalking = s.walk;
     }
 
     /// <summary>Running to the alarm. The path starts at the cell nearest to where the patrol was.</summary>

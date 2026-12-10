@@ -17,18 +17,29 @@ public abstract class Command
     /// <summary>Set once the run clock has passed StartTime and Begin() was called.</summary>
     public bool Begun { get; set; }
 
+    /// <summary>True when the last Prepare() placed this command on the timeline.</summary>
+    public bool Prepared { get; set; }
+
+    /// <summary>
+    /// Why this command won't work where it now stands in the plan (for example, the
+    /// door is still shut, or the character is too far away), or null when it is fine.
+    /// The planning screen refuses a new command with a problem, and shows older ones in red.
+    /// </summary>
+    public string Problem { get; protected set; }
+
     /// <summary>Short text for the timeline UI.</summary>
     public abstract string Label { get; }
 
     /// <summary>
     /// Places the command on the timeline after the previous one.
-    /// Returns false if the command can't be carried out (for example, no path).
+    /// Returns false if the command can't be carried out at all (for example, no path).
     /// </summary>
     public virtual bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
     {
         StartTime = startTime;
         StartCell = fromCell;
         EndCell = fromCell;
+        Problem = null;
         return true;
     }
 
@@ -37,11 +48,24 @@ public abstract class Command
 
     /// <summary>Called once, when the run clock reaches StartTime.</summary>
     public virtual void Begin(Character character) { }
+
+    /// <summary>
+    /// Writes what this command changes in the level (a door that opens at EndTime, a guard
+    /// who stops to talk) into the HeistWorld. Called by PlanLayout after every change to the plan.
+    /// </summary>
+    public virtual void ApplyEffects(Character character) { }
+
+    /// <summary>True when the two cells are the same or side by side (not diagonal).</summary>
+    protected static bool NextTo(Vector2Int a, Vector2Int b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y) <= 1;
 }
 
-/// <summary>Walk to a cell along the shortest path around walls.</summary>
+/// <summary>Walk to a cell along the shortest path around walls and closed doors.</summary>
 public class MoveCommand : Command
 {
+    // A door must be open from the moment the character starts to enter its cell until it
+    // has left it: half a step before and after the step that reaches its middle.
+    const float HalfStep = 0.5f;
+
     public readonly Vector2Int Target;
     List<Vector2Int> path;
     float speed;
@@ -56,10 +80,43 @@ public class MoveCommand : Command
     {
         base.Prepare(character, map, startTime, fromCell);
         speed = character.Speed;
-        path = map.FindPath(fromCell, Target);
+        HeistWorld world = character.World;
+        CharacterRole role = character.Role;
+
+        if (world == null)
+        {
+            path = map.FindPath(fromCell, Target);
+        }
+        else
+        {
+            path = map.FindPath(fromCell, Target, (cell, steps) =>
+                world.Blocks(cell, role, startTime + (steps - HalfStep) / speed) ||
+                world.Blocks(cell, role, startTime + (steps + HalfStep) / speed));
+
+            if (path == null)
+            {
+                // No open way yet: take the way through the doors that can still be opened,
+                // and say which one is in the way. Vents stay closed to everyone but the Sneak.
+                path = map.FindPath(fromCell, Target, (cell, steps) =>
+                    world.DoorAt(cell) is Door d && d.Kind == DoorKind.Vent && d.Blocks(role, 0f));
+                if (path != null) Problem = FirstClosedDoor(world, role, startTime);
+            }
+        }
         if (path == null) return false;
         EndCell = Target;
         return true;
+    }
+
+    string FirstClosedDoor(HeistWorld world, CharacterRole role, float startTime)
+    {
+        for (int i = 1; i < path.Count; i++)
+        {
+            float arrive = startTime + i / speed;
+            Door door = world.DoorAt(path[i]);
+            if (door != null && door.Blocks(role, arrive))
+                return $"The {door.Title} at ({door.Cell.x},{door.Cell.y}) is still shut at second {arrive:0.0}. Open it first, or wait.";
+        }
+        return "The way is shut at that time.";
     }
 
     public override Vector2 PositionAt(float localTime)
@@ -102,4 +159,130 @@ public class PickupCommand : Command
     public override string Label => "Pick up";
     public override float Duration => 1f;
     public override void Begin(Character character) => character.TryPickup();
+}
+
+/// <summary>
+/// Open a locked door (anyone; the Burglar is much faster) or a service door (Technician
+/// only), standing next to it. The door stays open from the end of the command.
+/// </summary>
+public class OpenDoorCommand : Command
+{
+    public readonly Door Door;
+    float seconds;
+
+    public OpenDoorCommand(Door door) { Door = door; }
+
+    public override string Label => Door.Kind == DoorKind.Service ? "Open door" : "Pick lock";
+    public override float Duration => seconds;
+
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        DifficultySettings rules = character.World.Settings;
+        bool burglar = character.Role == CharacterRole.Burglar;
+
+        switch (Door.Kind)
+        {
+            case DoorKind.Lock:
+                seconds = burglar ? rules.LockSecondsBurglar : rules.LockSecondsOthers;
+                break;
+            case DoorKind.Service:
+                seconds = rules.ServiceDoorSeconds;
+                if (character.Role != CharacterRole.Technician) Problem = "Only the Technician can open a service door.";
+                break;
+            default:
+                seconds = 0f;
+                Problem = $"A {Door.Title} can't be opened like a door.";
+                break;
+        }
+        if (Problem == null && !NextTo(fromCell, Door.Cell))
+            Problem = $"{character.DisplayName} must stand next to the {Door.Title} first.";
+        return true;
+    }
+
+    public override void ApplyEffects(Character character) => Door.OpenAt(EndTime);
+}
+
+/// <summary>Anyone at a security terminal: after a few seconds every laser goes off for good.</summary>
+public class TerminalCommand : Command
+{
+    public readonly Vector2Int Terminal;
+    float seconds;
+
+    public TerminalCommand(Vector2Int terminal) { Terminal = terminal; }
+
+    public override string Label => "Terminal";
+    public override float Duration => seconds;
+
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        seconds = character.World.Settings.TerminalSeconds;
+        if (!NextTo(fromCell, Terminal))
+            Problem = $"{character.DisplayName} must stand at the terminal first.";
+        return true;
+    }
+
+    public override void ApplyEffects(Character character)
+    {
+        foreach (Door d in character.World.Doors)
+            if (d.Kind == DoorKind.Laser) d.OpenAt(EndTime);
+    }
+}
+
+/// <summary>Technician ability: cut the power of a laser next to him. It stays off for a while.</summary>
+public class LaserOffCommand : Command
+{
+    /// <summary>Seconds of work at the laser's control box.</summary>
+    const float WorkSeconds = 1f;
+
+    public readonly Door Laser;
+    float offSeconds;
+
+    public LaserOffCommand(Door laser) { Laser = laser; }
+
+    public override string Label => "Laser off";
+    public override float Duration => WorkSeconds;
+
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        offSeconds = character.World.Settings.LaserOffSeconds;
+        if (character.Role != CharacterRole.Technician) Problem = "Only the Technician can cut a laser.";
+        else if (!NextTo(fromCell, Laser.Cell)) Problem = "The Technician must stand next to the laser first.";
+        return true;
+    }
+
+    public override void ApplyEffects(Character character) => Laser.OpenAt(EndTime, offSeconds);
+}
+
+/// <summary>
+/// Impostor ability: walk up to a guard and keep him talking. He stops on his patrol and
+/// looks only at her, so he sees no one else in front of him and doesn't report her.
+/// </summary>
+public class DistractCommand : Command
+{
+    /// <summary>How close (cells) the Impostor must be to the guard when she starts talking.</summary>
+    const float Reach = 2f;
+
+    public readonly Guard Guard;
+    float seconds;
+
+    public DistractCommand(Guard guard) { Guard = guard; }
+
+    public override string Label => "Distract";
+    public override float Duration => seconds;
+
+    public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
+    {
+        base.Prepare(character, map, startTime, fromCell);
+        seconds = character.World.Settings.DistractSeconds;
+        if (character.Role != CharacterRole.Impostor) Problem = "Only the Impostor can distract a guard.";
+        else if (Vector2.Distance(Guard.PositionAt(startTime), fromCell) > Reach)
+            Problem = $"The Impostor must be within {Reach:0} cells of the guard when she starts. Walk closer or wait for him.";
+        return true;
+    }
+
+    public override void ApplyEffects(Character character) =>
+        Guard.AddDistraction(StartTime, seconds, character, StartCell);
 }

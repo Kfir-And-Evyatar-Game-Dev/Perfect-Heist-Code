@@ -58,6 +58,9 @@ public class Character : MonoBehaviour
 
     public readonly List<Command> Plan = new List<Command>();
 
+    /// <summary>The doors, terminals and guards the commands act on, and the level's rules.</summary>
+    public HeistWorld World { get; private set; }
+
     MapBuilder map;
     Rigidbody2D rb;
     CharacterController controller;
@@ -96,9 +99,10 @@ public class Character : MonoBehaviour
         walker.Show(facing, moving, Time.time);
     }
 
-    public void Init(MapBuilder map, CharacterData data, Vector2Int startCell)
+    public void Init(MapBuilder map, CharacterData data, Vector2Int startCell, HeistWorld world = null)
     {
         this.map = map;
+        World = world;
         DisplayName = data.displayName;
         Role = data.role;
         if (Role == CharacterRole.Sneak)
@@ -130,14 +134,19 @@ public class Character : MonoBehaviour
         lastPos = DocPos;
     }
 
-    /// <summary>Lays the commands out one after another on the timeline.</summary>
+    /// <summary>
+    /// Lays the commands out one after another on the timeline. Use PlanLayout.PrepareAll
+    /// to lay out the whole crew, so doors opened by one character count for the others.
+    /// </summary>
     public bool PreparePlan()
     {
         float t = 0f;
         Vector2Int cell = StartCell;
+        foreach (Command c in Plan) c.Prepared = false;
         foreach (Command c in Plan)
         {
-            if (!c.Prepare(this, map, t, cell))
+            c.Prepared = c.Prepare(this, map, t, cell);
+            if (!c.Prepared)
             {
                 Debug.LogWarning($"{DisplayName}: can't do \"{c.Label}\" from ({cell.x},{cell.y}).", this);
                 return false;
