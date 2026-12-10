@@ -412,18 +412,35 @@ public class DistractCommand : Command
     public override string Label => "Distract";
     public override float Duration => seconds;
 
+    /// <summary>When she comes this close (cells) on her way to him, the guard stops walking and waits for her.</summary>
+    const float CallReach = 3f;
+    const float CallCheckStep = 0.05f;
+
+    float stopFrom;     // when the guard stops and turns to her
+
     public override bool Prepare(Character character, MapBuilder map, float startTime, Vector2Int fromCell)
     {
         base.Prepare(character, map, startTime, fromCell);
         seconds = character.World.Settings.DistractSeconds;
+
+        // On her way to him: the first moment she is close enough to call him over. From then on
+        // he stands and waits for her, so a walking guard can be caught too.
+        stopFrom = startTime;
+        for (float s = ApproachStart(character); s < startTime; s += CallCheckStep)
+            if (Vector2.Distance(character.PositionAt(s), Guard.PositionAt(s, this)) <= CallReach)
+            {
+                stopFrom = s;
+                break;
+            }
+
         if (character.Role != CharacterRole.Impostor) Problem = "Only the Impostor can distract a guard.";
-        else if (Vector2.Distance(Guard.PositionAt(startTime), fromCell) > Reach)
-            Problem = $"The Impostor must be within {Reach:0} cells of the guard when she starts. Walk closer or wait for him.";
+        else if (Vector2.Distance(Guard.PositionAt(stopFrom, this), fromCell) > Reach)
+            Problem = $"The Impostor must end up within {Reach:0} cells of the guard. Walk closer to him or wait for him.";
         return true;
     }
 
     public override void ApplyEffects(Character character) =>
-        Guard.AddDistraction(StartTime, seconds, character, StartCell, ApproachStart(character));
+        Guard.AddDistraction(StartTime, seconds, character, stopFrom, ApproachStart(character), this);
 
     /// <summary>
     /// When she starts walking up to the guard: the start of the walks and waits right

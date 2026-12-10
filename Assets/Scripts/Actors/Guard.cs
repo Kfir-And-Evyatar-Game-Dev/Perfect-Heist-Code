@@ -70,23 +70,38 @@ public class Guard : MonoBehaviour
 
     public bool Alarmed => alarmStart >= 0f;
 
-    /// <summary>The Impostor keeps the guard talking: he stands still and looks at her.</summary>
+    /// <summary>
+    /// The Impostor keeps the guard talking. He stops walking when she comes up to him
+    /// (stopFrom), waits for her looking at her, talks from start for seconds, then walks on.
+    /// </summary>
     struct Distraction
     {
         public float start, seconds;
+        public float stopFrom;        // he stops and turns to her (she called him over)
         public float noticeFrom;      // from here on the guard doesn't report her: she is walking up to talk
         public Character by;
-        public Vector2 lookAt;
+        public object source;         // the command that made it
     }
 
     readonly List<Distraction> distractions = new List<Distraction>();
 
     public void ClearDistractions() => distractions.Clear();
 
-    /// <summary>From <paramref name="start"/> the guard stops for <paramref name="seconds"/> and looks at <paramref name="lookAt"/>.</summary>
+    /// <summary>
+    /// From <paramref name="stopFrom"/> the guard stands still and looks at <paramref name="by"/>; from
+    /// <paramref name="start"/> they talk for <paramref name="seconds"/>, and then he goes on with his patrol.
+    /// </summary>
     /// <remarks><paramref name="approachStart"/>: when she starts walking up to him. He doesn't report her from then on.</remarks>
-    public void AddDistraction(float start, float seconds, Character by, Vector2 lookAt, float approachStart) =>
-        distractions.Add(new Distraction { start = start, seconds = seconds, by = by, lookAt = lookAt, noticeFrom = Mathf.Min(approachStart, start) });
+    public void AddDistraction(float start, float seconds, Character by, float stopFrom, float approachStart, object source) =>
+        distractions.Add(new Distraction
+        {
+            start = start,
+            seconds = seconds,
+            by = by,
+            stopFrom = Mathf.Min(stopFrom, start),
+            noticeFrom = Mathf.Min(approachStart, start),
+            source = source,
+        });
 
     /// <summary>
     /// True from the moment this character starts walking up to the guard to talk: he doesn't
@@ -106,18 +121,31 @@ public class Guard : MonoBehaviour
         return null;
     }
 
-    /// <summary>The patrol is paused while the guard talks, then goes on from where he stopped.</summary>
-    float PatrolTime(float t)
+    /// <summary>The distraction during which the guard stands still at time t (waiting for her or talking).</summary>
+    Distraction? StopAt(float t)
+    {
+        foreach (Distraction d in distractions)
+            if (t >= d.stopFrom && t < d.start + d.seconds) return d;
+        return null;
+    }
+
+    /// <summary>
+    /// The patrol is paused while the guard waits for her and talks, then goes on from where he
+    /// stopped. Stops made by <paramref name="ignore"/> (a command) are left out.
+    /// </summary>
+    float PatrolTime(float t, object ignore = null)
     {
         float patrol = t;
-        foreach (Distraction d in distractions) patrol -= Mathf.Clamp(t - d.start, 0f, d.seconds);
+        foreach (Distraction d in distractions)
+            if (ignore == null || d.source != ignore)
+                patrol -= Mathf.Clamp(t - d.stopFrom, 0f, d.start + d.seconds - d.stopFrom);
         return patrol;
     }
 
     public string DistractionsKey()
     {
         var sb = new System.Text.StringBuilder();
-        foreach (Distraction d in distractions) sb.Append(d.start.ToString("0.000")).Append('+').Append(d.seconds.ToString("0.000")).Append(';');
+        foreach (Distraction d in distractions) sb.Append(d.start.ToString("0.000")).Append('+').Append(d.seconds.ToString("0.000")).Append('/').Append(d.stopFrom.ToString("0.000")).Append(';');
         return sb.ToString();
     }
 
@@ -237,9 +265,9 @@ public class Guard : MonoBehaviour
             PatrolPose(PatrolTime(t), out Vector2 pos, out Vector2 facing, out walking);
             DocPos = pos;
             Facing = facing;
-            if (DistractionAt(t) is Distraction d)
+            if (StopAt(t) is Distraction d)
             {
-                Vector2 toHer = d.lookAt - pos;
+                Vector2 toHer = d.by.PositionAt(t) - pos;
                 if (toHer.sqrMagnitude > NoDirection) Facing = toHer.normalized;
                 walking = false;
             }
@@ -258,9 +286,12 @@ public class Guard : MonoBehaviour
     }
 
     /// <summary>Where the guard is at run time t on his patrol (without moving him; no alarm).</summary>
-    public Vector2 PositionAt(float t)
+    public Vector2 PositionAt(float t) => PositionAt(t, null);
+
+    /// <summary>Like PositionAt(t), leaving out the stops made by <paramref name="ignore"/> (a command).</summary>
+    public Vector2 PositionAt(float t, object ignore)
     {
-        PatrolPose(PatrolTime(t), out Vector2 pos, out _, out _);
+        PatrolPose(PatrolTime(t, ignore), out Vector2 pos, out _, out _);
         return pos;
     }
 
