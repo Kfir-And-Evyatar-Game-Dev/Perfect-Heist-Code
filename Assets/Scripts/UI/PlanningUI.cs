@@ -198,7 +198,7 @@ public class PlanningUI : MonoBehaviour
         if (mode == PlanMode.ChooseCell) SetStatus("Tap a cell on the map to walk there.");
         if (mode == PlanMode.ChooseCamera) SetStatus("Tap the camera you want to switch off.");
         if (mode == PlanMode.ChooseDoor) SetStatus("Tap a door or a security terminal next to " + Selected.DisplayName + ".");
-        if (mode == PlanMode.ChooseLaser) SetStatus("Tap the laser next to the Technician.");
+        if (mode == PlanMode.ChooseLaser) SetStatus("Tap the laser (the Technician must stand next to it, e.g. at the laser panel).");
         if (mode == PlanMode.ChooseGuard) SetStatus("Tap the guard to distract (drag the timeline to see where he is).");
     }
 

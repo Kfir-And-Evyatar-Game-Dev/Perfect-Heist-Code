@@ -1166,6 +1166,22 @@ MonoBehaviour:
     lights: []
     lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
     lightsBlink: 1
+  - cell: {x: 11, y: 1}
+    label: "Laser panel"
+    color: {r: 0.04, g: 0.4, b: 0.4, a: 1}
+    size: {x: 0.92, y: 0.54}
+    pulse: 0
+    art: Panel
+    artScale: 1.3
+    colorBehind: 0
+    showLabel: 0
+    labelScale: 1
+    labelColor: {r: 1, g: 1, b: 1, a: 1}
+    labelOffset: {x: 0, y: 0}
+    lights:
+    - {x: 0.1, y: 0.2}
+    lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
+    lightsBlink: 1
   - cell: {x: 16, y: 2}
     label: "Vent"
     color: {r: 0.04, g: 0.4, b: 0.4, a: 1}
@@ -1186,8 +1202,8 @@ MonoBehaviour:
     color: {r: 0.38, g: 0.2, b: 0.1, a: 1}
     size: {x: 0.92, y: 0.54}
     pulse: 0
-    art: Vault
-    artScale: 1.6
+    art: LockedDoor
+    artScale: 1.4
     colorBehind: 0
     showLabel: 0
     labelScale: 1
@@ -1201,16 +1217,17 @@ MonoBehaviour:
     color: {r: 0.04, g: 0.4, b: 0.4, a: 1}
     size: {x: 0.92, y: 0.54}
     pulse: 0
-    art: Note
-    artScale: 1.3
+    art: Terminal
+    artScale: 1.5
     colorBehind: 0
     showLabel: 1
-    labelScale: 0.55
-    labelColor: {r: 0.12, g: 0.12, b: 0.18, a: 1}
-    labelOffset: {x: 0, y: -0.03}
-    lights: []
-    lightColor: {r: 1, g: 0.15, b: 0.1, a: 1}
-    lightsBlink: 1
+    labelScale: 0.7
+    labelColor: {r: 0.3, g: 1, b: 0.35, a: 1}
+    labelOffset: {x: 0, y: -0.5}
+    lights:
+    - {x: 0, y: 0.24}
+    lightColor: {r: 0.3, g: 1, b: 0.35, a: 1}
+    lightsBlink: 0
   - cell: {x: 14, y: 10}
     label: "_ _ 1 5"
     color: {r: 0.33, g: 0.23, b: 0.48, a: 1}
