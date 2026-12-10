@@ -66,8 +66,10 @@ public class SecurityCamera : MonoBehaviour
         if (IsDisabledAt(clock.RunTime)) return;
 
         // The collider has the character's own radius added; check the exact design radius.
-        if (Vector2.Distance(Cell, c.DocPos) > Radius) return;
+        // A cell exactly on the edge of the circle is outside it (the level design counts on that).
+        if (Vector2.Distance(Cell, c.DocPos) >= Radius) return;
         if (!map.HasLineOfSight(Cell, c.DocPos)) return;
+        if (clock.World != null && clock.World.DoorBlocksSight(Cell, c.DocPos, clock.RunTime)) return;
 
         clock.ReportDetected(c, "the camera");
     }

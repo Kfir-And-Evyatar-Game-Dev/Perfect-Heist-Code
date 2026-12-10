@@ -91,6 +91,56 @@ public class SolutionPlanTests
         yield return RunAndExpectCleanWin();
     }
 
+    [UnityTest]
+    public IEnumerator Bank_FourCrew_BackRoute()
+    {
+        yield return StartLevel("Bank", CharacterRole.Impostor, CharacterRole.Sneak, CharacterRole.Technician, CharacterRole.Hacker);
+        Character impostor = Crew(CharacterRole.Impostor), sneak = Crew(CharacterRole.Sneak);
+        Character tech = Crew(CharacterRole.Technician), hacker = Crew(CharacterRole.Hacker);
+        Guard g3 = GuardAt(C(17, 1));
+
+        // The Technician opens the service door and unscrews the grate over the vent.
+        Plan(tech,
+             new MoveCommand(C(17, 12)),
+             new OpenDoorCommand(Door(17, 11)),
+             new WaitCommand(2f),
+             new MoveCommand(C(17, 2)),
+             new OpenDoorCommand(Door(16, 2)),
+             new MoveCommand(C(18, 12)));
+        // The Impostor keeps G3 talking in the storage room while the others use his corridor.
+        Plan(impostor,
+             new MoveCommand(C(17, 12)),
+             new WaitCommand(2f),
+             new MoveCommand(C(16, 9)),
+             new DistractCommand(g3),
+             new DistractCommand(g3),
+             new DistractCommand(g3),
+             new DistractCommand(g3),
+             new DistractCommand(g3),
+             new DistractCommand(g3),
+             new MoveCommand(C(18, 12)));
+        // The Sneak crawls through the vent, types the code and brings the diamond back.
+        Plan(sneak,
+             new MoveCommand(C(17, 12)),
+             new WaitCommand(8f),
+             new MoveCommand(C(15, 2)),
+             new SafeCommand("3917"),
+             new MoveCommand(C(15, 1)),
+             new PickupCommand(),
+             new WaitCommand(2.5f),
+             new MoveCommand(C(18, 12)));
+        // The Hacker waits at the van and keeps the corridor cameras off, five seconds at a time.
+        var steps = new List<Command> { new MoveCommand(C(18, 12)), new WaitCommand(2.9f) };
+        SecurityCamera[] corridor = { CameraAt(C(17, 3)), CameraAt(C(17, 8)), CameraAt(C(14, 5)) };
+        for (int round = 0; round < 6; round++)
+        {
+            if (round > 0) steps.Add(new WaitCommand(spawner.CameraOffSeconds));
+            foreach (SecurityCamera cam in corridor) steps.Add(new DisableCameraCommand(cam, spawner.CameraOffSeconds));
+        }
+        Plan(hacker, steps.ToArray());
+        yield return RunAndExpectCleanWin();
+    }
+
     // ---- Helpers ----
 
     IEnumerator StartLevel(string title, params CharacterRole[] crew)
@@ -110,6 +160,8 @@ public class SolutionPlanTests
         Click("Start planning  >");
         for (int i = 0; i < 5; i++) yield return null;
 
+        ended = success = alarm = false;
+        endMessage = null;
         spawner = Object.FindFirstObjectByType<LevelSpawner>();
         Assert.IsNotNull(spawner, $"{title}: no LevelSpawner in the scene.");
         Assert.AreEqual(crew.Length, spawner.Characters.Count);
@@ -160,6 +212,16 @@ public class SolutionPlanTests
             sb.Append(c.DisplayName).Append(':');
             foreach (Command cmd in c.Plan)
                 sb.Append($" [{cmd.Label} {cmd.StartTime:0.0}-{cmd.EndTime:0.0} {cmd.EndCell}{(cmd.Problem != null ? " RED" : "")}]");
+            sb.AppendLine();
+        }
+        foreach (Guard g in spawner.Guards)
+        {
+            sb.Append(g.name).Append(" by second:");
+            for (int s = 0; s <= 40; s++)
+            {
+                Vector2 p = g.PositionAt(s);
+                sb.Append($" {s}:({p.x:0.#},{p.y:0.#})");
+            }
             sb.AppendLine();
         }
         return sb.ToString();

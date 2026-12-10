@@ -75,6 +75,9 @@ public class RunClock : MonoBehaviour
     /// <summary>The doors, lasers and terminals. A crew member inside a closed door or a live laser is stopped.</summary>
     public void SetWorld(HeistWorld w) => world = w;
 
+    /// <summary>The doors, safe and panels of this level (null in a scene without them).</summary>
+    public HeistWorld World => world;
+
     [Tooltip("A crew member closer than this (cells) to the middle of a closed door or a live laser is in it.")]
     [SerializeField, Min(0f)] float doorReach = 0.45f;
 
@@ -122,7 +125,8 @@ public class RunClock : MonoBehaviour
 
         foreach (Guard g in guards)
             foreach (Character c in characters)
-                if (!c.Boarded && !g.IsTalking(RunTime) && !g.IsDistractedBy(c, RunTime) && g.CanSee(c.DocPos))
+                if (!c.Boarded && !g.IsTalking(RunTime) && !g.IsDistractedBy(c, RunTime) && g.CanSee(c.DocPos) &&
+                    (world == null || !world.DoorBlocksSight(g.DocPos, c.DocPos, RunTime)))
                 {
                     ReportDetected(c, "the guard");
                     if (State != RunState.Running) return;

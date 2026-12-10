@@ -166,6 +166,21 @@ public class MapBuilder : MonoBehaviour
     /// <summary>True when nothing blocks the straight line between two document positions.</summary>
     public bool HasLineOfSight(Vector2 a, Vector2 b) => GridMath.HasLineOfSight(Rows, a, b, thinWalls, wallThickness);
 
+    /// <summary>Like HasLineOfSight, with these cells (closed doors) drawn as walls too.</summary>
+    public bool HasLineOfSight(Vector2 a, Vector2 b, List<Vector2Int> extraWalls)
+    {
+        if (extraWalls == null || extraWalls.Count == 0) return HasLineOfSight(a, b);
+        string[] rows = (string[])Rows.Clone();
+        foreach (Vector2Int c in extraWalls)
+        {
+            if (!GridMath.InBounds(rows, c)) continue;
+            char[] row = rows[c.y].ToCharArray();
+            row[c.x] = '#';
+            rows[c.y] = new string(row);
+        }
+        return GridMath.HasLineOfSight(rows, a, b, thinWalls, wallThickness);
+    }
+
     /// <summary>How far a ray from <paramref name="origin"/> travels before hitting a wall (at most maxDistance).</summary>
     public float RayDistance(Vector2 origin, Vector2 direction, float maxDistance)
     {

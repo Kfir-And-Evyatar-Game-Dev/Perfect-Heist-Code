@@ -84,7 +84,7 @@ public class LevelSpawner : MonoBehaviour
     void Start()
     {
         map.EnableWallCollisions3D();
-        World = new HeistWorld(difficulty);
+        World = new HeistWorld(difficulty) { Map = map };
         Spawn();
         World.Guards.AddRange(guards);
         if (useDemoPlan) ApplyDemoPlan();

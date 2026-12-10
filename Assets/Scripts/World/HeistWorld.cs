@@ -108,6 +108,27 @@ public class HeistWorld
         return null;
     }
 
+    /// <summary>
+    /// True when a closed solid door (locked, service, double gate, exit) stands between the two
+    /// points at time t: guards and cameras can't see through it. Vents, grates and lasers let sight through.
+    /// </summary>
+    public bool DoorBlocksSight(Vector2 from, Vector2 to, float t)
+    {
+        if (Map == null) return false;
+        closedDoors.Clear();
+        foreach (Door d in Doors)
+        {
+            if (d.Kind == DoorKind.Vent || d.Kind == DoorKind.Grate || d.Kind == DoorKind.Laser) continue;
+            if (!d.IsOpenAt(t)) closedDoors.Add(d.Cell);
+        }
+        return closedDoors.Count > 0 && !Map.HasLineOfSight(from, to, closedDoors);
+    }
+
+    readonly List<Vector2Int> closedDoors = new List<Vector2Int>();
+
+    /// <summary>The map, for sight lines past closed doors.</summary>
+    public MapBuilder Map { get; set; }
+
     public Door DoorAt(Vector2Int cell) => Doors.Find(d => d.Cell == cell);
 
     public bool IsTerminal(Vector2Int cell) => Terminals.Contains(cell);
