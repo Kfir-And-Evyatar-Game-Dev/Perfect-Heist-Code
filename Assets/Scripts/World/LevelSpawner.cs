@@ -38,7 +38,7 @@ public class LevelSpawner : MonoBehaviour
     [Tooltip("The rules of this level: camera radius, alarm timer, ability times (Assets/Settings/Difficulty).")]
     [SerializeField] DifficultySettings difficulty;
 
-    [Tooltip("FOR TESTING ONLY: no cameras and no guards, so the crew can walk straight to the safe. Turn it off before a build.")]
+    [Tooltip("FOR TESTING ONLY: no cameras, guards or lasers, so the crew can walk straight to the safe. Turn it off before a build.")]
     [SerializeField] bool securityOffForTesting;
     [SerializeField] List<GuardRoute> guardRoutes = new List<GuardRoute> { new GuardRoute() };
 
@@ -151,7 +151,7 @@ public class LevelSpawner : MonoBehaviour
                     case 'L': AddDoor(cell, DoorKind.Lock); break;
                     case 'S': AddDoor(cell, DoorKind.Service); break;
                     case 'V': AddDoor(cell, DoorKind.Vent); break;
-                    case 'Z': AddDoor(cell, DoorKind.Laser); break;
+                    case 'Z': if (!securityOffForTesting) AddDoor(cell, DoorKind.Laser); break;
                     case 'T': World.Terminals.Add(cell); break;
                 }
             }
