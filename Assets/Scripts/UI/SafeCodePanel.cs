@@ -7,9 +7,9 @@ using UnityEngine.UI;
 /// The window that opens when a crew member is told to open a coded safe. It lists the
 /// clues the crew has read on the way (the others show only where they are), and has a
 /// keypad for the code. "Done" adds the command with that code to the plan, right or wrong;
-/// a wrong code sets off the alarm during the run. "Cancel" adds nothing.
+/// a wrong code sets off the alarm during the run. "Cancel" adds nothing to the plan.
 /// </summary>
-internal sealed class SafeCodeWindow
+internal sealed class SafeCodePanel
 {
     // Layout, in pixels at the 1920x1080 reference resolution.
     const float Shade = 0.7f;
@@ -34,7 +34,7 @@ internal sealed class SafeCodeWindow
 
     public bool IsOpen => root.activeSelf;
 
-    public SafeCodeWindow(Transform canvas)
+    public SafeCodePanel(Transform canvas)
     {
         Image shade = UIKit.NewImage("Safe Code", canvas, new Color(0, 0, 0, Shade));
         UIKit.Stretch(shade.rectTransform);

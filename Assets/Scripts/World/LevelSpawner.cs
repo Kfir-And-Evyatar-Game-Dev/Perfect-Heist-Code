@@ -131,7 +131,11 @@ public class LevelSpawner : MonoBehaviour
 
                     case '$':
                         diamonds.Add(Instantiate(diamondPrefab, pos, Quaternion.identity, transform));
-                        if (difficulty.HasSafe) World.Safe = new Safe(cell, difficulty.SafeCode);
+                        if (difficulty.HasSafe)
+                        {
+                            World.Safe = new Safe(cell, difficulty.SafeCode);
+                            SafeView.Create(transform, map, World.Safe, clock);
+                        }
                         break;
 
                     case 'X':

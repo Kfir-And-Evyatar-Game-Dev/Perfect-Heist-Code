@@ -122,7 +122,7 @@ public class PlanningUI : MonoBehaviour
     Text statusText, panelName, failReason;
     Image panelPortrait;
     GameObject panel, failWindow;
-    SafeCodeWindow safeWindow;
+    SafeCodePanel safeWindow;      // the keypad for a coded safe
     RectTransform topBarRect;
     RectTransform actionBar, timelineArea, playhead;
     Button runButton, doneButton;
@@ -661,7 +661,7 @@ public class PlanningUI : MonoBehaviour
         playhead.sizeDelta = new Vector2(PlayheadWidth, 0);
 
         BuildFailWindow(root);
-        safeWindow = new SafeCodeWindow(root);
+        safeWindow = new SafeCodePanel(root);
     }
 
     void BuildFailWindow(Transform root)
