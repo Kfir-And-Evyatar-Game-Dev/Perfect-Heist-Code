@@ -23,6 +23,9 @@ public class HeistSession : ScriptableObject
     public int Attempts { get; private set; }
     public float LastRunTime { get; set; }
 
+    /// <summary>True when the last successful run set off the alarm (two stars at most).</summary>
+    public bool LastRunHadAlarm { get; set; }
+
     /// <summary>Set by the "Skip tutorial" button: no more guide steps for the rest of this session.</summary>
     public bool GuidesSkipped { get; set; }
 
@@ -39,6 +42,7 @@ public class HeistSession : ScriptableObject
         team.Clear();
         Attempts = 0;
         LastRunTime = 0f;
+        LastRunHadAlarm = false;
         GuidesSkipped = false;
         ReplayOpening = false;
     }

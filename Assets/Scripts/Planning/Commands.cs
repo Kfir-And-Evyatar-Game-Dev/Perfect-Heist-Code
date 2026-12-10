@@ -65,9 +65,7 @@ public class MoveCommand : Command
     public override Vector2 PositionAt(float localTime)
     {
         if (path == null || path.Count < 2) return StartCell;
-        float distance = Mathf.Clamp(localTime * speed, 0f, path.Count - 1);
-        int i = Mathf.Min((int)distance, path.Count - 2);
-        return Vector2.Lerp(path[i], path[i + 1], distance - i);
+        return GridMath.PointOnPath(path, localTime * speed);
     }
 }
 

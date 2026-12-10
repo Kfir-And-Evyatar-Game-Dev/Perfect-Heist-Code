@@ -103,4 +103,19 @@ public class GridMathTests
         // A line that passes the pillar cell off-centre misses the thin post.
         Assert.IsTrue(GridMath.HasLineOfSight(Room, new Vector2(1f, 2.35f), new Vector2(3f, 2.35f), true, Thickness));
     }
+
+    [Test]
+    public void PointOnPath_HalfwayBetweenCells_IsInTheMiddle()
+    {
+        var path = new List<Vector2Int> { new Vector2Int(1, 1), new Vector2Int(2, 1), new Vector2Int(2, 2) };
+        Assert.AreEqual(new Vector2(2f, 1.5f), GridMath.PointOnPath(path, 1.5f));
+    }
+
+    [Test]
+    public void PointOnPath_BeforeStartAndPastEnd_StaysOnTheEnds()
+    {
+        var path = new List<Vector2Int> { new Vector2Int(1, 1), new Vector2Int(2, 1) };
+        Assert.AreEqual(new Vector2(1f, 1f), GridMath.PointOnPath(path, -3f));
+        Assert.AreEqual(new Vector2(2f, 1f), GridMath.PointOnPath(path, 10f));
+    }
 }

@@ -3410,8 +3410,7 @@ MonoBehaviour:
   cameraPrefab: {fileID: 1606159725078211852, guid: 07342249210d07f40af1ed09ad8566de, type: 3}
   diamondPrefab: {fileID: 5280190267898890107, guid: f71b72cd2f554b447b19f23327e71403, type: 3}
   exitPrefab: {fileID: 5293110766363945661, guid: cec671beb8f942348ba4ac2390840bb4, type: 3}
-  cameraRadius: 2
-  cameraOffSeconds: 8
+  difficulty: {fileID: 11400000, guid: 26a8b08d23a64d74b2f3e1b6068a7917, type: 2}
   guardRoutes:
   - guardNumber: 1
     patrolEnd: {x: 6, y: 4}

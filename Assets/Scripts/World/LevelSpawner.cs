@@ -34,9 +34,8 @@ public class LevelSpawner : MonoBehaviour
     [SerializeField] ExitZone exitPrefab;
 
     [Header("Level settings")]
-    [Tooltip("Camera viewing radius in cells (tutorial: 2).")]
-    [SerializeField] float cameraRadius = 2f;
-    [SerializeField] float cameraOffSeconds = 8f;
+    [Tooltip("The rules of this level: camera radius, alarm timer, ability times (Assets/Settings/Difficulty).")]
+    [SerializeField] DifficultySettings difficulty;
     [SerializeField] List<GuardRoute> guardRoutes = new List<GuardRoute> { new GuardRoute() };
 
     [Header("Team")]
@@ -65,14 +64,15 @@ public class LevelSpawner : MonoBehaviour
     public List<ExitZone> Vans => vans;
     public MapBuilder Map => map;
     public RunClock Clock => clock;
+    public DifficultySettings Difficulty => difficulty;
 
     /// <summary>The player's choices from the menus. Given by ScreenBootstrap; null when the scene is started in a test.</summary>
     public HeistSession Session { get; set; }
     /// <summary>How long "Camera off" lasts, including the live event bonus (LiveConfig).</summary>
-    public float CameraOffSeconds => cameraOffSeconds + LiveConfig.Current.ActiveCameraOffBonusSeconds;
+    public float CameraOffSeconds => difficulty.CameraDisableSeconds + LiveConfig.Current.ActiveCameraOffBonusSeconds;
 
     /// <summary>The camera viewing radius, including the live event multiplier (LiveConfig).</summary>
-    public float CameraRadius => cameraRadius * LiveConfig.Current.ActiveCameraRadiusMultiplier;
+    public float CameraRadius => difficulty.CameraRadius * LiveConfig.Current.ActiveCameraRadiusMultiplier;
 
     void Start()
     {
@@ -80,6 +80,7 @@ public class LevelSpawner : MonoBehaviour
         Spawn();
         if (useDemoPlan) ApplyDemoPlan();
         clock.SetActors(characters, guards, cameras, diamonds, vans);
+        clock.SetDifficulty(difficulty);
         clock.ResetToPlanning();
     }
 

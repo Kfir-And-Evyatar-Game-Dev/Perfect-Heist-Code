@@ -33,9 +33,9 @@ public class WinScreen : MonoBehaviour
         string level = session.CurrentLevel != null ? session.CurrentLevel.title : "Heist";
         string extra = session.CurrentLevel != null && session.CurrentLevel.isTutorial
             ? "You finished the tutorial - you're ready for real heists!"
-            : "Clean getaway!";
+            : session.LastRunHadAlarm ? "Noisy getaway - the alarm went off!" : "Clean getaway!";
         Text stats = UIKit.NewText(canvas,
-            $"{level}\nRun time: {session.LastRunTime:0.0} seconds\nAttempts: {Mathf.Max(1, session.Attempts)}\n\n{extra}",
+            $"{level}\n{StarText(session)}\nRun time: {session.LastRunTime:0.0} seconds\nAttempts: {Mathf.Max(1, session.Attempts)}\n\n{extra}",
             StatsFontSize, TextAnchor.UpperCenter, Color.white);
         UIKit.Place(stats.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, StatsY), StatsSize);
 
@@ -44,6 +44,13 @@ public class WinScreen : MonoBehaviour
 
         Button again = UIKit.NewButton(canvas, "Play again", PlayAgain, UIKit.Green, ButtonFontSize);
         UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(ButtonGap, ButtonsY), ButtonSize);
+    }
+
+    /// <summary>The rating as text (the UI font has no star symbol).</summary>
+    static string StarText(HeistSession session)
+    {
+        int stars = StarRating.Stars(Mathf.Max(1, session.Attempts), session.LastRunHadAlarm);
+        return $"Rating: {stars} of {StarRating.QuietStars} stars";
     }
 
     void PlayAgain()

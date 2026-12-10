@@ -93,4 +93,17 @@ public static class GridMath
             if (IsWallAt(rows, Vector2.Lerp(a, b, i / (float)steps), thinWalls, wallThickness)) return false;
         return true;
     }
+
+    /// <summary>
+    /// The point that is <paramref name="distance"/> cells along a path of neighbouring cells.
+    /// Before the start it is the first cell, past the end it is the last one.
+    /// </summary>
+    public static Vector2 PointOnPath(List<Vector2Int> path, float distance)
+    {
+        if (path == null || path.Count == 0) return Vector2.zero;
+        if (path.Count == 1) return path[0];
+        float d = Mathf.Clamp(distance, 0f, path.Count - 1);
+        int i = Mathf.Min((int)d, path.Count - 2);
+        return Vector2.Lerp(path[i], path[i + 1], d - i);
+    }
 }

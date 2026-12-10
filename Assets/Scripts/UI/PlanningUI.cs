@@ -328,6 +328,7 @@ public class PlanningUI : MonoBehaviour
         if (session != null)
         {
             session.LastRunTime = runTime;
+            session.LastRunHadAlarm = clock.AlarmRaised;
             if (session.CurrentLevel.isTutorial) PlayerProgress.TutorialCompleted = true;
         }
         SceneFlow.ShowWin();
@@ -353,6 +354,9 @@ public class PlanningUI : MonoBehaviour
         foreach (Button b in actionButtons.Values) b.interactable = planning;
         if (actionButtons.TryGetValue("undo", out Button undo))
             undo.interactable = planning && Selected != null && Selected.Plan.Count > 0;
+
+        if (clock.State == RunState.Running && clock.AlarmRaised)
+            SetStatus($"ALARM! Get everyone into the van - caught in {clock.AlarmTimeLeft:0.0}s");
 
         if (PanelOpen)
             playhead.anchoredPosition = new Vector2(clock.CurrentTime * pixelsPerSecond, 0f);

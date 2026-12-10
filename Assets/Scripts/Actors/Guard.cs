@@ -6,6 +6,7 @@ using UnityEngine;
 /// stopping at a storage cell on the way. At every change of direction it stops and
 /// turns around slowly, and its view cone turns with it.
 /// Sees characters inside a cone in front of it, but not through walls.
+/// After an alarm it leaves its patrol and runs to where the crew member was seen.
 /// </summary>
 public class Guard : MonoBehaviour
 {
@@ -13,6 +14,7 @@ public class Guard : MonoBehaviour
     const float TurnAngle = 1f;                 // degrees; smaller changes of direction are not a turn
     const float TurnShareOfWalk = 0.5f;         // turning may take at most half the walking time
     const float NoDirection = 0.0001f;
+    const float ChaseLookAhead = 0.1f;          // cells; the running guard faces this far ahead
     static readonly Color GizmoColor = new Color(1f, 0.6f, 0f, 0.8f);
 
     [Tooltip("How far the guard sees, in cells.")]
@@ -60,6 +62,34 @@ public class Guard : MonoBehaviour
     }
 
     readonly List<Segment> schedule = new List<Segment>();
+
+    // Alarm: from alarmStart the guard runs along chasePath at chaseSpeed (alarmStart -1 = no alarm).
+    float alarmStart = -1f;
+    float chaseSpeed;
+    List<Vector2Int> chasePath;
+
+    public bool Alarmed => alarmStart >= 0f;
+
+    /// <summary>
+    /// Called by the RunClock when the alarm goes off at time t: the guard runs the
+    /// shortest way (around walls) from where he is now to the cell where someone was seen.
+    /// </summary>
+    public void RaiseAlarm(float t, Vector2Int seenAt, float speed)
+    {
+        ShowAt(t);
+        var from = new Vector2Int(Mathf.RoundToInt(DocPos.x), Mathf.RoundToInt(DocPos.y));
+        chasePath = map.FindPath(from, seenAt);
+        if (chasePath == null) return; // no way there: keeps patrolling
+        chaseSpeed = speed;
+        alarmStart = t;
+    }
+
+    /// <summary>Back to the plain patrol, for a new attempt.</summary>
+    public void ClearAlarm()
+    {
+        alarmStart = -1f;
+        chasePath = null;
+    }
 
     public void Init(MapBuilder map, Vector2Int start, GuardRoute route)
     {
@@ -147,7 +177,11 @@ public class Guard : MonoBehaviour
         if (map == null) return;
 
         walking = false;
-        if (schedule.Count == 0)
+        if (Alarmed && t >= alarmStart)
+        {
+            ChaseAt(t);
+        }
+        else if (schedule.Count == 0)
         {
             DocPos = pointA;
             Facing = route.stationaryFacing.normalized;
@@ -178,6 +212,16 @@ public class Guard : MonoBehaviour
             var worldFacing = new Vector3(Facing.x, -Facing.y, 0f); // document y points down
             facingVisual.up = imageFacesDown ? -worldFacing : worldFacing;
         }
+    }
+
+    /// <summary>Running to the alarm. The path starts at the cell nearest to where the patrol was.</summary>
+    void ChaseAt(float t)
+    {
+        float distance = (t - alarmStart) * chaseSpeed;
+        DocPos = GridMath.PointOnPath(chasePath, distance);
+        Vector2 ahead = GridMath.PointOnPath(chasePath, distance + ChaseLookAhead) - DocPos;
+        if (ahead.sqrMagnitude > NoDirection) Facing = ahead.normalized;
+        walking = distance < chasePath.Count - 1;
     }
 
     public bool CanSee(Vector2 target)
