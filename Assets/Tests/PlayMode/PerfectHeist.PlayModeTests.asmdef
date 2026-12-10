@@ -1,6 +1,9 @@
 {
     "name": "PerfectHeist.PlayModeTests",
-    "references": ["UnityEngine.UI"],
+    "references": [
+        "UnityEngine.UI",
+        "PerfectHeist.Game",
+        "PerfectHeist.Core"
+    ],
     "optionalUnityReferences": ["TestAssemblies"]
 }
-

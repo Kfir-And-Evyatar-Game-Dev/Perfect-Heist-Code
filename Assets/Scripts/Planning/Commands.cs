@@ -83,24 +83,19 @@ public class WaitCommand : Command
 /// <summary>Hacker ability: switch off a security camera for a while. Works from anywhere.</summary>
 public class DisableCameraCommand : Command
 {
-    public readonly Vector2Int CameraCell;
+    public readonly SecurityCamera Camera;
     public readonly float Seconds;
 
-    public DisableCameraCommand(Vector2Int cameraCell, float seconds)
+    public DisableCameraCommand(SecurityCamera camera, float seconds)
     {
-        CameraCell = cameraCell;
+        Camera = camera;
         Seconds = seconds;
     }
 
     public override string Label => "Cam off";
     public override float Duration => 0f;
 
-    public override void Begin(Character character)
-    {
-        SecurityCamera cam = SecurityCamera.At(CameraCell);
-        if (cam != null) cam.DisableFor(Seconds);
-        else Debug.LogWarning($"No security camera at ({CameraCell.x},{CameraCell.y}).");
-    }
+    public override void Begin(Character character) => Camera.DisableFor(Seconds);
 }
 
 /// <summary>Pick up the target item. The character must be standing on it.</summary>

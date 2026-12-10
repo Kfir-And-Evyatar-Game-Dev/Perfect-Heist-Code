@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public enum RunState { Planning, Running, Ended }
 
@@ -13,8 +12,6 @@ public enum RunState { Planning, Running, Ended }
 /// </summary>
 public class RunClock : MonoBehaviour
 {
-    public static RunClock Instance { get; private set; }
-
     [Tooltip("Tutorial: a failed run never disqualifies, it returns to planning with the plan kept.")]
     [SerializeField] bool tutorialMode = true;
 
@@ -45,8 +42,6 @@ public class RunClock : MonoBehaviour
     readonly List<Diamond> diamonds = new List<Diamond>();
     readonly List<ExitZone> vans = new List<ExitZone>();
 
-    void Awake() => Instance = this;
-
     public void SetActors(IEnumerable<Character> chars, IEnumerable<Guard> gs,
                           IEnumerable<SecurityCamera> cams, IEnumerable<Diamond> ds,
                           IEnumerable<ExitZone> vs)
@@ -60,14 +55,6 @@ public class RunClock : MonoBehaviour
 
     void Update()
     {
-        // Temporary keyboard controls until the planning UI exists.
-        Keyboard kb = Keyboard.current;
-        if (kb != null)
-        {
-            if (kb.spaceKey.wasPressedThisFrame && State == RunState.Planning) StartRun();
-            if (kb.rKey.wasPressedThisFrame) ResetToPlanning();
-        }
-
         if (State == RunState.Planning)
         {
             foreach (Guard g in guards) g.ShowAt(PreviewTime);

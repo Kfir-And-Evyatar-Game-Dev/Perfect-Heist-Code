@@ -23,11 +23,14 @@ public class MainMenuScreen : MonoBehaviour
     static readonly Vector2 BadgeSize = new Vector2(260f, 56f);
     const int LevelNameFontSize = 44, LevelSubtitleFontSize = 28, BadgeFontSize = 28;
 
+    /// <summary>Given by ScreenBootstrap.</summary>
+    public HeistSession Session { get; set; }
+
     Text eventBanner;
 
-    void Start() => Build(GameManager.Ensure());
+    void Start() => Build();
 
-    void Build(GameManager gm)
+    void Build()
     {
         Transform canvas = UIKit.CreateCanvas("Main Menu").transform;
 
@@ -54,11 +57,11 @@ public class MainMenuScreen : MonoBehaviour
         Sprite diamond = Resources.Load<Sprite>("Portraits/Diamond");
         foreach (LevelInfo level in LevelInfo.All)
         {
-            BuildCard(row, level, diamond, gm);
+            BuildCard(row, level, diamond);
         }
 
         // Plays the opening story again.
-        Button story = UIKit.NewButton(canvas, "Story", gm.PlayOpening, UIKit.ButtonColor, StoryFontSize);
+        Button story = UIKit.NewButton(canvas, "Story", PlayOpening, UIKit.ButtonColor, StoryFontSize);
         UIKit.Place((RectTransform)story.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(StoryEdge, -StoryEdge), StoryButtonSize);
 
         Text credit = UIKit.NewText(canvas, "Kfir Nizri & Evyatar Aharon", CreditFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
@@ -80,7 +83,7 @@ public class MainMenuScreen : MonoBehaviour
 
     void OnDestroy() => LiveConfigLoader.Loaded -= ShowLiveEvent;
 
-    void BuildCard(Transform parent, LevelInfo level, Sprite icon, GameManager gm)
+    void BuildCard(Transform parent, LevelInfo level, Sprite icon)
     {
         Image card = UIKit.NewImage(level.title, parent, UIKit.Card);
         RectTransform rt = card.rectTransform;
@@ -96,14 +99,26 @@ public class MainMenuScreen : MonoBehaviour
 
         if (level.isTutorial)
         {
-            string badge = gm.TutorialCompleted ? "COMPLETED" : "START HERE";
-            Image badgeBg = UIKit.NewImage("Tutorial badge", rt, gm.TutorialCompleted ? UIKit.Green : UIKit.ButtonColor);
+            string badge = PlayerProgress.TutorialCompleted ? "COMPLETED" : "START HERE";
+            Image badgeBg = UIKit.NewImage("Tutorial badge", rt, PlayerProgress.TutorialCompleted ? UIKit.Green : UIKit.ButtonColor);
             badgeBg.raycastTarget = false;
             UIKit.Place(badgeBg.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, BadgeBottom), BadgeSize);
             UIKit.NewText(badgeBg.rectTransform, badge, BadgeFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
         }
 
         var button = card.gameObject.AddComponent<Button>();
-        button.onClick.AddListener(() => gm.ChooseLevel(level));
+        button.onClick.AddListener(() => ChooseLevel(level));
+    }
+
+    void ChooseLevel(LevelInfo level)
+    {
+        Session.ChooseLevel(level);
+        SceneFlow.ShowTeamSelect();
+    }
+
+    void PlayOpening()
+    {
+        Session.ReplayOpening = true;
+        SceneFlow.ShowOpening();
     }
 }

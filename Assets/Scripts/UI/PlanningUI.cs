@@ -206,7 +206,7 @@ public class PlanningUI : MonoBehaviour
             SecurityCamera cam = spawner.Cameras.Find(c => Vector2Int.Distance(c.Cell, cell) < CameraTapRadius);
             if (cam == null) { SetStatus("Tap a security camera."); return; }
             SetMode(PlanMode.None);
-            AddCommand(new DisableCameraCommand(cam.Cell, spawner.CameraOffSeconds));
+            AddCommand(new DisableCameraCommand(cam, spawner.CameraOffSeconds));
             return;
         }
 
@@ -272,7 +272,7 @@ public class PlanningUI : MonoBehaviour
     void Run()
     {
         ClosePanel();
-        GameManager.Ensure().RecordAttempt();
+        if (spawner.Session != null) spawner.Session.RecordAttempt();
         clock.StartRun();
         if (clock.State == RunState.Running) SetStatus("Running... watch your crew!");
     }
@@ -324,7 +324,13 @@ public class PlanningUI : MonoBehaviour
     IEnumerator GoToWin(float runTime)
     {
         yield return new WaitForSeconds(winScreenDelay);
-        GameManager.Ensure().CompleteLevel(runTime);
+        HeistSession session = spawner.Session;
+        if (session != null)
+        {
+            session.LastRunTime = runTime;
+            if (session.CurrentLevel.isTutorial) PlayerProgress.TutorialCompleted = true;
+        }
+        SceneFlow.ShowWin();
     }
 
     void BackToPlanning()
@@ -487,7 +493,7 @@ public class PlanningUI : MonoBehaviour
         trt.sizeDelta = new Vector2(0, topBarHeight); trt.anchoredPosition = Vector2.zero;
         topBarRect = trt;
 
-        Button home = UIKit.NewButton(trt, "< Home", () => GameManager.Ensure().GoHome());
+        Button home = UIKit.NewButton(trt, "< Home", SceneFlow.ShowMainMenu);
         UIKit.Place((RectTransform)home.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(Margin, 0), SmallButtonSize);
 
         statusText = UIKit.NewText(trt, "", StatusFontSize, TextAnchor.MiddleLeft, Color.white);

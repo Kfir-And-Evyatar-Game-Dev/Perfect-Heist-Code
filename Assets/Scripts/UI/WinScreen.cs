@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Win screen: shows the values the GameManager carried over from the level
+/// Win screen: shows the values the HeistSession carried over from the level
 /// (run time, attempts). Created automatically in the Win scene by ScreenBootstrap.
 /// </summary>
 public class WinScreen : MonoBehaviour
@@ -13,9 +13,12 @@ public class WinScreen : MonoBehaviour
     static readonly Vector2 StatsSize = new Vector2(1500f, 300f), ButtonSize = new Vector2(360f, 110f);
     const int TitleFontSize = 120, StatsFontSize = 44, ButtonFontSize = 40;
 
+    /// <summary>Given by ScreenBootstrap.</summary>
+    public HeistSession Session { get; set; }
+
     void Start()
     {
-        GameManager gm = GameManager.Ensure();
+        HeistSession session = Session;
         Transform canvas = UIKit.CreateCanvas("Win").transform;
 
         Image bg = UIKit.NewImage("Background", canvas, UIKit.Background);
@@ -27,19 +30,25 @@ public class WinScreen : MonoBehaviour
         Text title = UIKit.NewText(canvas, "HEIST COMPLETE!", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
         UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, TitleY), TitleSize);
 
-        string level = gm.CurrentLevel != null ? gm.CurrentLevel.title : "Heist";
-        string extra = gm.CurrentLevel != null && gm.CurrentLevel.isTutorial
+        string level = session.CurrentLevel != null ? session.CurrentLevel.title : "Heist";
+        string extra = session.CurrentLevel != null && session.CurrentLevel.isTutorial
             ? "You finished the tutorial - you're ready for real heists!"
             : "Clean getaway!";
         Text stats = UIKit.NewText(canvas,
-            $"{level}\nRun time: {gm.LastRunTime:0.0} seconds\nAttempts: {Mathf.Max(1, gm.Attempts)}\n\n{extra}",
+            $"{level}\nRun time: {session.LastRunTime:0.0} seconds\nAttempts: {Mathf.Max(1, session.Attempts)}\n\n{extra}",
             StatsFontSize, TextAnchor.UpperCenter, Color.white);
         UIKit.Place(stats.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, StatsY), StatsSize);
 
-        Button home = UIKit.NewButton(canvas, "Home", () => gm.GoHome(), null, ButtonFontSize);
+        Button home = UIKit.NewButton(canvas, "Home", SceneFlow.ShowMainMenu, null, ButtonFontSize);
         UIKit.Place((RectTransform)home.transform, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(-ButtonGap, ButtonsY), ButtonSize);
 
-        Button again = UIKit.NewButton(canvas, "Play again", () => gm.ChooseLevel(gm.CurrentLevel), UIKit.Green, ButtonFontSize);
+        Button again = UIKit.NewButton(canvas, "Play again", PlayAgain, UIKit.Green, ButtonFontSize);
         UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(ButtonGap, ButtonsY), ButtonSize);
+    }
+
+    void PlayAgain()
+    {
+        Session.ChooseLevel(Session.CurrentLevel);
+        SceneFlow.ShowTeamSelect();
     }
 }

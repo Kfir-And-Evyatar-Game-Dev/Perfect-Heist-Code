@@ -50,7 +50,9 @@ public class TeamSelectScreen : MonoBehaviour
     string practiceBrief = "First, rehearse in the garage. Tap the Hacker to start your crew. " +
                         "Take your time planning, then press RUN to watch both timelines play together.";
 
-    GameManager gm;
+    /// <summary>Given by ScreenBootstrap.</summary>
+    public HeistSession Session { get; set; }
+
     LevelInfo level;
     readonly List<CharacterRole> crew = new List<CharacterRole>();
     readonly Dictionary<CharacterRole, RectTransform> cards = new Dictionary<CharacterRole, RectTransform>();
@@ -68,8 +70,7 @@ public class TeamSelectScreen : MonoBehaviour
 
     void Start()
     {
-        gm = GameManager.Ensure();
-        level = gm.CurrentLevel;
+        level = Session.CurrentLevel;
         Build();
         Refresh();
         if (level.isTutorial) RunTutorialGuide();
@@ -117,12 +118,18 @@ public class TeamSelectScreen : MonoBehaviour
         }
     }
 
+    void StartPlanning()
+    {
+        Session.SetCrew(crew);
+        SceneFlow.ShowLevel(level);
+    }
+
     // ------------------------------------------------------------------ tutorial
 
     void RunTutorialGuide()
     {
         RectTransform addRect = (RectTransform)addButton.transform;
-        GuideRunner.Run(new List<GuideStep>
+        GuideRunner.Run(Session, new List<GuideStep>
         {
             GuideStep.Explain(storyBrief, "Rehearse"),
             GuideStep.Tap(practiceBrief,
@@ -155,7 +162,7 @@ public class TeamSelectScreen : MonoBehaviour
         Image bg = UIKit.NewImage("Background", canvas, UIKit.Background);
         UIKit.Stretch(bg.rectTransform);
 
-        Button back = UIKit.NewButton(canvas, "< Home", () => gm.GoHome());
+        Button back = UIKit.NewButton(canvas, "< Home", SceneFlow.ShowMainMenu);
         UIKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Edge, -Edge), BackButtonSize);
 
         Text title = UIKit.NewText(canvas, "Choose your crew", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
@@ -178,7 +185,7 @@ public class TeamSelectScreen : MonoBehaviour
         crewText = UIKit.NewText(canvas, "", CrewFontSize, TextAnchor.MiddleLeft, Color.white, FontStyle.Bold);
         UIKit.Place(crewText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(WideEdge, BottomEdge), CrewTextSize);
 
-        startButton = UIKit.NewButton(canvas, "Start planning  >", () => gm.StartPlanning(crew), UIKit.Green, StartFontSize);
+        startButton = UIKit.NewButton(canvas, "Start planning  >", StartPlanning, UIKit.Green, StartFontSize);
         UIKit.Place((RectTransform)startButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-WideEdge, BottomEdge), StartButtonSize);
 
         BuildPopup(canvas);

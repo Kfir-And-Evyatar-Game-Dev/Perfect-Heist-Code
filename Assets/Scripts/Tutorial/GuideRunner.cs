@@ -31,18 +31,20 @@ public class GuideRunner : MonoBehaviour
     List<GuideStep> steps;
     int index = -1;
     Action onFinished;
+    HeistSession session;
 
     public bool Running => steps != null && index >= 0 && index < steps.Count;
 
-    public static GuideRunner Run(List<GuideStep> steps, Action onFinished = null)
+    public static GuideRunner Run(HeistSession session, List<GuideStep> steps, Action onFinished = null)
     {
-        if (GameManager.Ensure().GuidesSkipped)
+        if (session != null && session.GuidesSkipped)
         {
             onFinished?.Invoke();
             return null;
         }
 
         var runner = new GameObject("Guide").AddComponent<GuideRunner>();
+        runner.session = session;
         runner.overlay = GuideOverlay.Create();
         runner.overlay.SetSkipAction(runner.Skip);
         runner.steps = steps;
@@ -54,7 +56,7 @@ public class GuideRunner : MonoBehaviour
     /// <summary>The "Skip tutorial" button: ends this guide and every later one in this session.</summary>
     public void Skip()
     {
-        GameManager.Ensure().GuidesSkipped = true;
+        if (session != null) session.GuidesSkipped = true;
         index = steps.Count;
         overlay.Hide();
         onFinished?.Invoke();

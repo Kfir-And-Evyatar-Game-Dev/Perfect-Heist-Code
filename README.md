@@ -29,7 +29,7 @@
 
 - לחיצה על המסך עוברת לאיור הבא או משלימה את המכתב. **Skip** מדלג לתפריט.
 - ב־Inspector של `Opening Screen` (בסצנה `Opening`) אפשר לשנות לכל איור את התמונה, הכיתוב, המשך, הזום ונקודת המיקוד, וגם את טקסט המכתב, מהירות הכתיבה, הפונט וצבע הדיו.
-- [רכיב הפתיחה](Assets/Scripts/UI/OpeningScreen.cs#L12), [רשימת האיורים](Assets/Scripts/UI/OpeningScreen.cs#L43), [טקסט המכתב](Assets/Scripts/UI/OpeningScreen.cs#L60), [אנימציית האיורים והכתיבה](Assets/Scripts/UI/OpeningScreen.cs#L190), [כתיבה מילה אחר מילה](Assets/Scripts/Core/OpeningMath.cs#L72), [הצגה רק בכניסה הראשונה](Assets/Scripts/Game/GameManager.cs#L65), [כפתור Story](Assets/Scripts/UI/MainMenuScreen.cs#L61).
+- [רכיב הפתיחה](Assets/Scripts/UI/OpeningScreen.cs#L12), [רשימת האיורים](Assets/Scripts/UI/OpeningScreen.cs#L43), [טקסט המכתב](Assets/Scripts/UI/OpeningScreen.cs#L60), [אנימציית האיורים והכתיבה](Assets/Scripts/UI/OpeningScreen.cs#L190), [כתיבה מילה אחר מילה](Assets/Scripts/Core/OpeningMath.cs#L72), [הצגה רק בכניסה הראשונה](Assets/Scripts/Game/PlayerProgress.cs#L19), [כפתור Story](Assets/Scripts/UI/MainMenuScreen.cs#L61).
 - המדריך: [תדריך והכוונת הצוות](Assets/Scripts/UI/TeamSelectScreen.cs#L47), [חץ והילה](Assets/Scripts/Tutorial/GuideOverlay.cs#L82), [הדרכת המפה וציר הזמן](Assets/Scripts/Tutorial/TutorialDirector.cs#L56).
 - האיורים נוצרו בעזרת Gemini לפי תיאור הסיפור במסמך [dramatic-elements.md](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Design/blob/main/dramatic-elements.md). פונט כתב היד הוא [Caveat](https://github.com/googlefonts/caveat) ברישיון OFL ([רישיון](Assets/Resources/Fonts/Caveat-OFL.txt)).
 
@@ -164,9 +164,9 @@
 - **השומר:** רואה 3 משבצות קדימה בזווית של 90°, ולא רואה דרך קירות ([`Guard.cs`](Assets/Scripts/Actors/Guard.cs)).
 
 ### 3. ניהול רמות ושמירת ערכי משתנים
-- **[`GameManager.cs`](Assets/Scripts/Game/GameManager.cs):** ‏**Singleton** עם **`DontDestroyOnLoad`**. הוא עובר בין הסצנות ושומר את השוד שנבחר, את הצוות, את מספר הניסיונות ואת זמן ההרצה. גם "המדריך הושלם" נשמר במכשיר עם `PlayerPrefs`.
+- **××× ×× ×× ××©××§ ×¡×××:** ×× ×¨××× ×××¨×× ××××¨ ×××. [`HeistSession.cs`](Assets/Scripts/Game/HeistSession.cs) ××× × ××¡ (ScriptableObject) ×©×¢×××¨ ××× ××¡×¦× ××ª ××©×××¨ ××ª ××©×× ×©× ×××¨, ××ª ××¦×××ª, ××ª ××¡×¤×¨ ×× ××¡××× ××ª ×××ª ××× ×××¨×¦×. [`ScreenBootstrap.cs`](Assets/Scripts/UI/ScreenBootstrap.cs) ×××¢× ×××ª× ×¤×¢× ×××ª ×××¢×××¨ ×××ª× ×××¡××× ×××©××. [`SceneFlow.cs`](Assets/Scripts/Game/SceneFlow.cs) ×¨×§ ×¢×××¨ ××× ×¡×¦× ××ª, ×Ö¾[`PlayerProgress.cs`](Assets/Scripts/Game/PlayerProgress.cs) ×©×××¨ ××××©××¨ (`PlayerPrefs`) ××ª "××××¨×× ×××©××" ×××ª "××¤×ª××× × ×¦×¤×ª×".
 - **ארבע סצנות:** ‏`MainMenu`, ‏`TeamSelect`, ‏`Tutorial` ו־`Win`.
-- **מסך ניצחון** ([`WinScreen.cs`](Assets/Scripts/UI/WinScreen.cs)) מציג את הערכים שנשמרו ב־GameManager.
+- **מסך ניצחון** ([`WinScreen.cs`](Assets/Scripts/UI/WinScreen.cs)) מציג את הערכים שנשמרו ב־HeistSession.
 - **חלון כישלון** מחזיר לתכנון, והתוכנית נשמרת.
 
 ### 4. התאמה לטלפונים ניידים
@@ -220,7 +220,7 @@ classDiagram
     SecurityCamera --> RunClock : מדווחת על זיהוי
     RunClock ..> PlanningUI : OnRunEnded
     PlanningUI --> PlanningMapPreview : מעדכן מסלולים וסימונים
-    PlanningUI --> GameManager : מעבר למסך ניצחון
+    PlanningUI --> HeistSession : זמן וניסיונות
     TutorialDirector --> PlanningUI : מנחה פעולות
 ```
 
@@ -230,7 +230,7 @@ classDiagram
 
 מהירות הליכה, זמן כניסה לרכב, מידות בקר המתגנב ומרווח הסיום ניתנים לכוונון ב־Inspector. במהלך הרצה המתגנב משתמש ב־`CharacterController.Move` מול `BoxCollider` תלת־ממדי על קירות המדריך. איסוף היהלום והמילוט מזוהים באמצעות הטריגרים הדו־ממדיים.
 
-`GameManager.Instance` שומר צוות ותוצאות במעבר בין הסצנות. `RunClock.Instance` מאפשר למצלמות של השלב לקרוא זמן ולדווח זיהוי לאותה הרצה. הרישום הסטטי של `SecurityCamera` מאפשר לפקודת הכיבוי למצוא את המצלמה לפי משבצת. מצלמות יוצאות מהרישום כשהן מושבתות. הקטלוגים הסטטיים מרכזים את אפשרויות הצוות והשלבים, ו־`ScreenBootstrap` משתמש באירוע טעינת סצנה כדי לטעון את המסך המתאים.
+`HeistSession` שומר צוות ותוצאות במעבר בין הסצנות, ו־`ScreenBootstrap` מעביר אותו לכל מסך ול־`LevelSpawner` כשהסצנה נטענת. אין במשחק עצמים סטטיים שמחזיקים מצב: `LevelSpawner` מעביר לכל מצלמה את ה־`RunClock` של השלב, ופקודת הכיבוי מחזיקה את המצלמה עצמה. הקטלוגים הסטטיים מחזיקים רק נתונים קבועים (הדמויות והשלבים). קוד המשחק נמצא באסמבלי `PerfectHeist.Game`, כדי שבדיקות PlayMode יוכלו להתייחס אליו בלי שהמשחק יכיר אותן.
 
 כדי להוסיף שומר עם סיור שונה, עורכים את הגדרות הסיור ב־`LevelSpawner`. סוג אויב עם כללי זיהוי חדשים דורש סקריפט ו־Prefab משלו וחיבור למנגנון הדיווח של `RunClock`. כך מסך הכישלון יכול לקבל את אותה הודעה דרך האירוע הקיים. לחפץ חדש מוסיפים Prefab וסימון במפה, ומעדכנים את יצירתו ב־`LevelSpawner`. אם החפץ נדרש לניצחון, מעדכנים גם את כלל הניצחון ב־`RunClock`.
 

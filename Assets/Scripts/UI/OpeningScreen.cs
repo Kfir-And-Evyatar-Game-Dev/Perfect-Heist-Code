@@ -11,6 +11,9 @@ using UnityEngine.UI;
 /// </summary>
 public class OpeningScreen : MonoBehaviour
 {
+    /// <summary>Given by ScreenBootstrap.</summary>
+    public HeistSession Session { get; set; }
+
     // Layout, in pixels at the 1920x1080 reference resolution.
     const float PictureAspect = 16f / 9f;       // the panel pictures are 16:9
     const int LetterMinFontSize = 24;
@@ -89,15 +92,14 @@ public class OpeningScreen : MonoBehaviour
 
     void Start()
     {
-        GameManager gm = GameManager.Ensure();
         // In a build, the story plays only on the first launch. In the editor, pressing Play
         // in this scene always shows it, so it can be checked while working on it.
-        if (gm.OpeningSeen && !gm.ReplayOpening && !Application.isEditor)
+        if (PlayerProgress.OpeningSeen && !Session.ReplayOpening && !Application.isEditor)
         {
-            gm.FinishOpening();
+            Finish();
             return;
         }
-        gm.ReplayOpening = false;
+        Session.ReplayOpening = false;
         Build();
         ShowPanel(0);
     }
@@ -228,7 +230,11 @@ public class OpeningScreen : MonoBehaviour
         continueButton.gameObject.SetActive(true);
     }
 
-    void Finish() => GameManager.Ensure().FinishOpening();
+    void Finish()
+    {
+        PlayerProgress.OpeningSeen = true;
+        SceneFlow.ShowMainMenu();
+    }
 
     Sprite Load(string name)
     {

@@ -40,7 +40,7 @@ public class TutorialDirector : MonoBehaviour
         ui.PlanChanged();
 
         // When the guide ends or is skipped, the player plans freely.
-        GuideRunner.Run(BuildSteps(), () =>
+        GuideRunner.Run(spawner.Session, BuildSteps(), () =>
         {
             ui.AllowRun = true;
             ui.PlanChanged();

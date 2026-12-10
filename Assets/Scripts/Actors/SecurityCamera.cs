@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -11,8 +10,6 @@ public class SecurityCamera : MonoBehaviour
 {
     const float AllAround = 360f;
 
-    public static readonly List<SecurityCamera> All = new List<SecurityCamera>();
-
     [Tooltip("Child sprite (a circle) that shows the viewing radius.")]
     [SerializeField] SpriteRenderer rangeRenderer;
     [SerializeField] Color activeColor = new Color(1f, 0f, 0f, 0.25f);
@@ -22,17 +19,14 @@ public class SecurityCamera : MonoBehaviour
     public float Radius { get; private set; }
 
     MapBuilder map;
+    RunClock clock;
     float disabledUntil = -1f;
     VisionCone cone;
 
-    void OnEnable() => All.Add(this);
-    void OnDisable() => All.Remove(this);
-
-    public static SecurityCamera At(Vector2Int cell) => All.Find(c => c.Cell == cell);
-
-    public void Init(MapBuilder map, Vector2Int cell, float radius)
+    public void Init(MapBuilder map, Vector2Int cell, float radius, RunClock clock)
     {
         this.map = map;
+        this.clock = clock;
         Cell = cell;
         Radius = radius;
 
@@ -54,21 +48,20 @@ public class SecurityCamera : MonoBehaviour
 
     public bool IsDisabledAt(float t) => t < disabledUntil;
 
-    public void DisableFor(float seconds) => disabledUntil = RunClock.Instance.RunTime + seconds;
+    public void DisableFor(float seconds) => disabledUntil = clock.RunTime + seconds;
 
     public void ResetState() => disabledUntil = -1f;
 
     void Update()
     {
-        if (cone != null && RunClock.Instance != null)
-            cone.SetColor(IsDisabledAt(RunClock.Instance.CurrentTime) ? disabledColor : activeColor);
+        if (cone != null && clock != null)
+            cone.SetColor(IsDisabledAt(clock.CurrentTime) ? disabledColor : activeColor);
     }
 
     void OnTriggerStay2D(Collider2D other)
     {
         if (!other.TryGetComponent(out Character c)) return;
 
-        RunClock clock = RunClock.Instance;
         if (clock == null || clock.State != RunState.Running) return;
         if (IsDisabledAt(clock.RunTime)) return;
 

@@ -50,7 +50,7 @@ public class LevelSpawner : MonoBehaviour
     [Tooltip("Pixels per cell for crew members drawn from their menu portrait (the map sprites use 350).")]
     [SerializeField, Min(1f)] float portraitPixelsPerCell = 350f;
 
-    [Tooltip("Give the team the correct tutorial plan (the \"Show me\" solution). Press Space to run it.")]
+    [Tooltip("Give the team the correct tutorial plan (the \"Show me\" solution). Press Run to try it.")]
     [SerializeField] bool useDemoPlan = true;
 
     readonly List<Character> characters = new List<Character>();
@@ -65,6 +65,9 @@ public class LevelSpawner : MonoBehaviour
     public List<ExitZone> Vans => vans;
     public MapBuilder Map => map;
     public RunClock Clock => clock;
+
+    /// <summary>The player's choices from the menus. Given by ScreenBootstrap; null when the scene is started in a test.</summary>
+    public HeistSession Session { get; set; }
     /// <summary>How long "Camera off" lasts, including the live event bonus (LiveConfig).</summary>
     public float CameraOffSeconds => cameraOffSeconds + LiveConfig.Current.ActiveCameraOffBonusSeconds;
 
@@ -96,7 +99,7 @@ public class LevelSpawner : MonoBehaviour
                 {
                     case '&':
                         SecurityCamera cam = Instantiate(cameraPrefab, pos, Quaternion.identity, transform);
-                        cam.Init(map, cell, CameraRadius);
+                        cam.Init(map, cell, CameraRadius, clock);
                         cameras.Add(cam);
                         break;
 
@@ -143,16 +146,15 @@ public class LevelSpawner : MonoBehaviour
     }
 
     /// <summary>
-    /// The crew picked on the crew screen (carried here by the GameManager).
+    /// The crew picked on the crew screen (carried here by the HeistSession).
     /// When the scene is started directly in the editor, the Inspector team is used.
     /// </summary>
     List<CharacterData> ChosenCrew()
     {
-        GameManager gm = GameManager.Instance;
-        if (gm == null || gm.Team.Count == 0) return team;
+        if (Session == null || Session.Team.Count == 0) return team;
 
         var crew = new List<CharacterData>();
-        foreach (CharacterRole role in gm.Team)
+        foreach (CharacterRole role in Session.Team)
         {
             CharacterData data = team.Find(d => d.role == role)
                                  ?? new CharacterData
@@ -202,7 +204,7 @@ public class LevelSpawner : MonoBehaviour
 
         hacker.Plan.Clear();
         hacker.Plan.Add(new WaitCommand(DemoHackerWait));
-        hacker.Plan.Add(new DisableCameraCommand(cameras[0].Cell, CameraOffSeconds));
+        hacker.Plan.Add(new DisableCameraCommand(cameras[0], CameraOffSeconds));
         hacker.Plan.Add(new MoveCommand(exit));
 
         // The guard walks x=6 and sees 3 cells ahead, so column x=9 (3 cells away) is always safe.
