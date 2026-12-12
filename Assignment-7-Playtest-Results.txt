@@ -1,0 +1,91 @@
+record|study|seconds|bot|variant|won|alarm_s|diamond_s|last_boarding_s|aboard|end_s|crossed|controlled_sighting|reason
+PLAYTEST|Deadline|50|FixedWaitBot|0|False|41.50|38.00|39.50|3|43.18|False|False|Sneak was seen by the camera at second 41.5. Sneak was caught by a guard at second 43.2.
+PLAYTEST|Deadline|50|FixedWaitBot|1|False|42.50|39.00|39.50|3|44.38|False|False|Sneak was seen by the camera at second 42.5. Sneak was caught by a guard at second 44.4.
+PLAYTEST|Deadline|50|CoordinatedBot|0|True|-1.00|24.50|39.50|4|40.32|False|False|Heist complete in 40.3 seconds.
+PLAYTEST|Deadline|50|CoordinatedBot|1|True|-1.00|25.50|39.50|4|40.32|False|False|Heist complete in 40.3 seconds.
+PLAYTEST|Deadline|55|FixedWaitBot|0|False|41.50|38.00|39.50|3|43.18|False|False|Sneak was seen by the camera at second 41.5. Sneak was caught by a guard at second 43.2.
+PLAYTEST|Deadline|55|FixedWaitBot|1|False|42.50|39.00|39.50|3|44.38|False|False|Sneak was seen by the camera at second 42.5. Sneak was caught by a guard at second 44.4.
+PLAYTEST|Deadline|55|CoordinatedBot|0|True|-1.00|24.50|39.50|4|40.32|False|False|Heist complete in 40.3 seconds.
+PLAYTEST|Deadline|55|CoordinatedBot|1|True|-1.00|25.50|39.50|4|40.32|False|False|Heist complete in 40.3 seconds.
+PLAYTEST|Deadline|60|FixedWaitBot|0|False|41.50|38.00|39.50|3|43.18|False|False|Sneak was seen by the camera at second 41.5. Sneak was caught by a guard at second 43.2.
+PLAYTEST|Deadline|60|FixedWaitBot|1|False|42.50|39.00|39.50|3|44.38|False|False|Sneak was seen by the camera at second 42.5. Sneak was caught by a guard at second 44.4.
+PLAYTEST|Deadline|60|CoordinatedBot|0|True|-1.00|24.50|39.50|4|40.32|False|False|Heist complete in 40.3 seconds.
+PLAYTEST|Deadline|60|CoordinatedBot|1|True|-1.00|25.50|39.50|4|40.32|False|False|Heist complete in 40.3 seconds.
+PLAYTEST|Safe|8|FixedWaitBot|0|False|21.20|32.00|10.50|1|35.70|False|False|Sneak was seen by the guard at second 21.2. Sneak was caught by a guard at second 35.7.
+PLAYTEST|Safe|8|FixedWaitBot|1|False|21.66|33.00|10.50|1|36.66|False|False|Sneak was seen by the guard at second 21.7. The crew didn't get out in time and was caught at second 36.7.
+PLAYTEST|Safe|8|FixedWaitBot|2|True|-1.00|34.00|42.50|2|43.32|False|False|Heist complete in 43.3 seconds.
+PLAYTEST|Safe|8|CoordinatedBot|0|True|-1.00|24.00|32.50|2|33.32|False|False|Heist complete in 33.3 seconds.
+PLAYTEST|Safe|8|CoordinatedBot|1|True|-1.00|25.00|33.50|2|34.32|False|False|Heist complete in 34.3 seconds.
+PLAYTEST|Safe|8|CoordinatedBot|2|True|-1.00|26.00|34.50|2|35.32|False|False|Heist complete in 35.3 seconds.
+PLAYTEST|Safe|10|FixedWaitBot|0|False|21.20|34.00|10.50|1|36.20|False|False|Sneak was seen by the guard at second 21.2. The crew didn't get out in time and was caught at second 36.2.
+PLAYTEST|Safe|10|FixedWaitBot|1|False|21.66|35.00|10.50|1|36.66|False|False|Sneak was seen by the guard at second 21.7. The crew didn't get out in time and was caught at second 36.7.
+PLAYTEST|Safe|10|FixedWaitBot|2|True|-1.00|36.00|44.50|2|45.32|False|False|Heist complete in 45.3 seconds.
+PLAYTEST|Safe|10|CoordinatedBot|0|True|-1.00|26.00|34.50|2|35.32|False|False|Heist complete in 35.3 seconds.
+PLAYTEST|Safe|10|CoordinatedBot|1|True|-1.00|27.00|35.50|2|36.32|False|False|Heist complete in 36.3 seconds.
+PLAYTEST|Safe|10|CoordinatedBot|2|True|-1.00|28.00|36.50|2|37.32|False|False|Heist complete in 37.3 seconds.
+PLAYTEST|Safe|12|FixedWaitBot|0|False|21.20|36.00|10.50|1|36.20|False|False|Sneak was seen by the guard at second 21.2. The crew didn't get out in time and was caught at second 36.2.
+PLAYTEST|Safe|12|FixedWaitBot|1|False|21.66|-1.00|10.50|1|36.66|False|False|Sneak was seen by the guard at second 21.7. The crew didn't get out in time and was caught at second 36.7.
+PLAYTEST|Safe|12|FixedWaitBot|2|True|-1.00|38.00|46.50|2|47.32|False|False|Heist complete in 47.3 seconds.
+PLAYTEST|Safe|12|CoordinatedBot|0|True|-1.00|28.00|36.50|2|37.32|False|False|Heist complete in 37.3 seconds.
+PLAYTEST|Safe|12|CoordinatedBot|1|True|-1.00|29.00|37.50|2|38.32|False|False|Heist complete in 38.3 seconds.
+PLAYTEST|Safe|12|CoordinatedBot|2|True|-1.00|30.00|38.50|2|39.32|False|False|Heist complete in 39.3 seconds.
+PLAYTEST|Distraction|3|FixedWaitBot|0|False|54.00|33.00|54.00|1|54.48|True|False|Burglar was seen by the guard at second 54.0. Impostor was caught by a guard at second 54.5.
+PLAYTEST|Distraction|3|FixedWaitBot|1|False|54.68|34.00|54.00|1|62.68|True|False|Burglar was seen by the guard at second 54.7. The crew didn't get out in time and was caught at second 62.7.
+PLAYTEST|Distraction|3|FixedWaitBot|2|False|12.24|-1.00|-1.00|0|20.20|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 20.2.
+PLAYTEST|Distraction|3|FixedWaitBot|3|False|5.60|-1.00|-1.00|0|6.26|False|False|Burglar was seen by the guard at second 5.6. Burglar was caught by a guard at second 6.3.
+PLAYTEST|Distraction|3|CoordinatedBot|0|False|54.00|33.00|54.00|1|54.48|True|False|Burglar was seen by the guard at second 54.0. Impostor was caught by a guard at second 54.5.
+PLAYTEST|Distraction|3|CoordinatedBot|1|False|54.68|34.00|54.00|1|62.68|True|False|Burglar was seen by the guard at second 54.7. The crew didn't get out in time and was caught at second 62.7.
+PLAYTEST|Distraction|3|CoordinatedBot|2|False|12.24|-1.00|-1.00|0|20.20|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 20.2.
+PLAYTEST|Distraction|3|CoordinatedBot|3|False|5.60|-1.00|-1.00|0|6.26|False|False|Burglar was seen by the guard at second 5.6. Burglar was caught by a guard at second 6.3.
+PLAYTEST|Distraction|5|FixedWaitBot|0|True|-1.00|33.00|67.52|3|68.34|True|False|Heist complete in 68.3 seconds.
+PLAYTEST|Distraction|5|FixedWaitBot|1|True|-1.00|34.00|67.52|3|68.34|True|False|Heist complete in 68.3 seconds.
+PLAYTEST|Distraction|5|FixedWaitBot|2|False|12.24|-1.00|-1.00|0|20.20|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 20.2.
+PLAYTEST|Distraction|5|FixedWaitBot|3|False|12.24|-1.00|-1.00|0|13.38|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 13.4.
+PLAYTEST|Distraction|5|CoordinatedBot|0|True|-1.00|34.00|67.52|3|68.34|True|False|Heist complete in 68.3 seconds.
+PLAYTEST|Distraction|5|CoordinatedBot|1|False|12.24|-1.00|-1.00|0|20.20|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 20.2.
+PLAYTEST|Distraction|5|CoordinatedBot|2|False|12.24|-1.00|-1.00|0|13.38|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 13.4.
+PLAYTEST|Distraction|5|CoordinatedBot|3|False|12.24|-1.00|-1.00|0|13.38|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 13.4.
+PLAYTEST|Distraction|7|FixedWaitBot|0|False|54.00|33.00|54.00|1|62.00|True|False|Burglar was seen by the guard at second 54.0. The crew didn't get out in time and was caught at second 62.0.
+PLAYTEST|Distraction|7|FixedWaitBot|1|True|-1.00|34.00|71.52|3|72.34|True|False|Heist complete in 72.3 seconds.
+PLAYTEST|Distraction|7|FixedWaitBot|2|False|12.24|-1.00|-1.00|0|20.20|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 20.2.
+PLAYTEST|Distraction|7|FixedWaitBot|3|False|12.24|-1.00|-1.00|0|13.38|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 13.4.
+PLAYTEST|Distraction|7|CoordinatedBot|0|False|12.24|-1.00|-1.00|0|20.20|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 20.2.
+PLAYTEST|Distraction|7|CoordinatedBot|1|False|12.24|-1.00|-1.00|0|13.38|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 13.4.
+PLAYTEST|Distraction|7|CoordinatedBot|2|False|12.24|-1.00|-1.00|0|13.38|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 13.4.
+PLAYTEST|Distraction|7|CoordinatedBot|3|False|12.24|-1.00|-1.00|0|13.38|True|False|Burglar was seen by the guard at second 12.2. Burglar was caught by a guard at second 13.4.
+PLAYTEST|Escape|6|FixedWaitBot|0|False|6.52|-1.00|-1.00|0|8.32|False|True|Burglar was seen by controlled playtest sighting at second 6.5. Burglar was caught by a guard at second 8.3.
+PLAYTEST|Escape|6|FixedWaitBot|1|False|57.50|33.00|54.00|1|58.22|False|True|Burglar was seen by controlled playtest sighting at second 57.5. Impostor was caught by a guard at second 58.2.
+PLAYTEST|Escape|6|CoordinatedBot|0|False|7.52|-1.00|-1.00|0|9.32|False|True|Burglar was seen by controlled playtest sighting at second 7.5. Burglar was caught by a guard at second 9.3.
+PLAYTEST|Escape|6|CoordinatedBot|1|False|58.50|34.00|54.00|1|59.68|False|True|Burglar was seen by controlled playtest sighting at second 58.5. Impostor was caught by a guard at second 59.7.
+PLAYTEST|Escape|8|FixedWaitBot|0|False|6.52|-1.00|-1.00|0|8.32|False|True|Burglar was seen by controlled playtest sighting at second 6.5. Burglar was caught by a guard at second 8.3.
+PLAYTEST|Escape|8|FixedWaitBot|1|False|57.50|33.00|54.00|1|58.22|False|True|Burglar was seen by controlled playtest sighting at second 57.5. Impostor was caught by a guard at second 58.2.
+PLAYTEST|Escape|8|CoordinatedBot|0|False|7.52|-1.00|-1.00|0|9.32|False|True|Burglar was seen by controlled playtest sighting at second 7.5. Burglar was caught by a guard at second 9.3.
+PLAYTEST|Escape|8|CoordinatedBot|1|False|58.50|34.00|54.00|1|59.68|False|True|Burglar was seen by controlled playtest sighting at second 58.5. Impostor was caught by a guard at second 59.7.
+PLAYTEST|Escape|10|FixedWaitBot|0|False|6.52|-1.00|-1.00|0|8.32|False|True|Burglar was seen by controlled playtest sighting at second 6.5. Burglar was caught by a guard at second 8.3.
+PLAYTEST|Escape|10|FixedWaitBot|1|False|57.50|33.00|54.00|1|58.22|False|True|Burglar was seen by controlled playtest sighting at second 57.5. Impostor was caught by a guard at second 58.2.
+PLAYTEST|Escape|10|CoordinatedBot|0|False|7.52|-1.00|-1.00|0|9.32|False|True|Burglar was seen by controlled playtest sighting at second 7.5. Burglar was caught by a guard at second 9.3.
+PLAYTEST|Escape|10|CoordinatedBot|1|False|58.50|34.00|54.00|1|59.68|False|True|Burglar was seen by controlled playtest sighting at second 58.5. Impostor was caught by a guard at second 59.7.
+PLAYTEST|Camera|6|FixedWaitBot|0|False|-1.00|-1.00|7.54|1|9.02|False|False|Sneak was seen by the camera at second 9.0.
+PLAYTEST|Camera|6|FixedWaitBot|1|False|-1.00|-1.00|7.54|1|9.50|False|False|Sneak was seen by the camera at second 9.5.
+PLAYTEST|Camera|6|FixedWaitBot|2|False|-1.00|-1.00|7.54|1|10.50|False|False|Sneak was seen by the camera at second 10.5.
+PLAYTEST|Camera|6|FixedWaitBot|3|False|-1.00|-1.00|7.54|1|11.50|False|False|Sneak was seen by the camera at second 11.5.
+PLAYTEST|Camera|6|CoordinatedBot|0|True|-1.00|11.50|17.00|2|18.00|True|False|Heist complete in 18.0 seconds.
+PLAYTEST|Camera|6|CoordinatedBot|1|False|-1.00|-1.00|-1.00|0|12.00|True|False|Sneak was seen by the guard at second 12.0.
+PLAYTEST|Camera|6|CoordinatedBot|2|False|-1.00|-1.00|-1.00|0|11.64|False|False|Sneak was seen by the guard at second 11.6.
+PLAYTEST|Camera|6|CoordinatedBot|3|False|-1.00|-1.00|-1.00|0|12.16|False|False|Sneak was seen by the guard at second 12.2.
+PLAYTEST|Camera|8|FixedWaitBot|0|True|-1.00|11.50|17.00|2|18.00|True|False|Heist complete in 18.0 seconds.
+PLAYTEST|Camera|8|FixedWaitBot|1|False|-1.00|-1.00|7.54|1|12.00|True|False|Sneak was seen by the guard at second 12.0.
+PLAYTEST|Camera|8|FixedWaitBot|2|False|-1.00|-1.00|7.54|1|11.02|False|False|Sneak was seen by the camera at second 11.0.
+PLAYTEST|Camera|8|FixedWaitBot|3|False|-1.00|-1.00|7.54|1|11.50|False|False|Sneak was seen by the camera at second 11.5.
+PLAYTEST|Camera|8|CoordinatedBot|0|True|-1.00|11.50|17.00|2|18.00|True|False|Heist complete in 18.0 seconds.
+PLAYTEST|Camera|8|CoordinatedBot|1|False|-1.00|-1.00|-1.00|0|12.00|True|False|Sneak was seen by the guard at second 12.0.
+PLAYTEST|Camera|8|CoordinatedBot|2|False|-1.00|-1.00|-1.00|0|11.64|False|False|Sneak was seen by the guard at second 11.6.
+PLAYTEST|Camera|8|CoordinatedBot|3|False|-1.00|-1.00|-1.00|0|12.16|False|False|Sneak was seen by the guard at second 12.2.
+PLAYTEST|Camera|10|FixedWaitBot|0|True|-1.00|11.50|17.00|2|18.00|True|False|Heist complete in 18.0 seconds.
+PLAYTEST|Camera|10|FixedWaitBot|1|False|-1.00|-1.00|7.54|1|12.00|True|False|Sneak was seen by the guard at second 12.0.
+PLAYTEST|Camera|10|FixedWaitBot|2|False|-1.00|-1.00|7.54|1|11.64|False|False|Sneak was seen by the guard at second 11.6.
+PLAYTEST|Camera|10|FixedWaitBot|3|False|-1.00|-1.00|7.54|1|12.16|False|False|Sneak was seen by the guard at second 12.2.
+PLAYTEST|Camera|10|CoordinatedBot|0|True|-1.00|11.50|17.00|2|18.00|True|False|Heist complete in 18.0 seconds.
+PLAYTEST|Camera|10|CoordinatedBot|1|False|-1.00|-1.00|-1.00|0|12.00|True|False|Sneak was seen by the guard at second 12.0.
+PLAYTEST|Camera|10|CoordinatedBot|2|False|-1.00|-1.00|-1.00|0|11.64|False|False|Sneak was seen by the guard at second 11.6.
+PLAYTEST|Camera|10|CoordinatedBot|3|False|-1.00|-1.00|-1.00|0|12.16|False|False|Sneak was seen by the guard at second 12.2.
