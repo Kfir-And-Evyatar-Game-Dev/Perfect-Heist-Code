@@ -45,6 +45,12 @@ public class PlanningUI : MonoBehaviour
     static readonly Vector2 DoneButtonSize = new Vector2(240f, 90f);
     const float TimelineLeft = 200f;           // room for the character names
     const float PlayheadWidth = 4f;
+    const float ScrollbarHeight = 8f, ScrollbarGap = 3f;
+    const float MarkStrip = 28f;               // the second marks under the timeline rows
+    const float TimelinePad = 16f;             // room left and right of the timeline's ends
+    const float TimelineExtraSeconds = 10f;    // empty time shown after the longest plan
+    const float ScrollWheelSpeed = 40f;
+    static readonly Color ScrollbarBack = new Color(1, 1, 1, 0.06f), ScrollbarHandle = new Color(1, 1, 1, 0.35f);
     const float WalkButtonWidth = 130f, WaitButtonWidth = 150f, PickupButtonWidth = 150f, UndoButtonWidth = 120f;
     const float UseButtonWidth = 170f, SkillButtonWidth = 190f;
     const float ShortWait = 1f, LongWait = 5f;
@@ -114,8 +120,8 @@ public class PlanningUI : MonoBehaviour
     // Things the tutorial points at.
     public RectTransform RunButtonRect => (RectTransform)runButton.transform;
     public RectTransform DoneButtonRect => (RectTransform)doneButton.transform;
-    public RectTransform TimelineRect => timelineArea;
-    public RectTransform ActionBarRect => actionBar;
+    public RectTransform TimelineRect => timelineView;
+    public RectTransform ActionBarRect => actionView;
     public RectTransform ActionButton(string id) =>
         actionButtons.TryGetValue(id, out Button b) ? (RectTransform)b.transform : null;
 
@@ -128,6 +134,8 @@ public class PlanningUI : MonoBehaviour
     SafeCodePanel safeWindow;      // the keypad for a coded safe
     RectTransform topBarRect;
     RectTransform actionBar, timelineArea, playhead;
+    RectTransform actionView, nameColumn, timelineView, timelineContent;   // the scrolling parts
+    ScrollRect timelineScroll;
     Button runButton, doneButton;
     readonly Dictionary<string, Button> actionButtons = new Dictionary<string, Button>();
     readonly List<GameObject> timelineItems = new List<GameObject>();
@@ -453,6 +461,7 @@ public class PlanningUI : MonoBehaviour
         }
         else
         {
+            SetStatus("Attempt failed.");   // not the last alarm countdown, which stopped mid-way
             failReason.text = reason + "\n\nYour plan is kept. Change it and try again.";
             failWindow.SetActive(true);
         }
@@ -493,12 +502,20 @@ public class PlanningUI : MonoBehaviour
             undo.interactable = planning && Selected != null && Selected.Plan.Count > 0;
 
         if (clock.State == RunState.Running && clock.AlarmRaised)
-            SetStatus($"ALARM! Get everyone into the van - caught in {clock.AlarmTimeLeft:0.0}s");
+        {
+            // With a time limit too, show whichever runs out first.
+            string alarm = $"ALARM! Get everyone into the van - caught in {clock.AlarmTimeLeft:0.0}s";
+            if (TimeLimit > 0f) alarm += $"  |  {Mathf.Max(0f, TimeLimit - clock.RunTime):0.0}s left";
+            SetStatus(alarm);
+        }
         else if (clock.State == RunState.Running && TimeLimit > 0f)
             SetStatus($"Running... {Mathf.Max(0f, TimeLimit - clock.RunTime):0.0}s left to get everyone into the van");
 
         if (PanelOpen)
+        {
             playhead.anchoredPosition = new Vector2(clock.CurrentTime * pixelsPerSecond, 0f);
+            if (clock.State == RunState.Running) ScrollTimelineTo(clock.CurrentTime);   // follow the run
+        }
 
         // Tell the camera how much of the screen the bars cover, so the map fits in the rest
         // (and slides up above the timeline window when it opens).
@@ -537,6 +554,15 @@ public class PlanningUI : MonoBehaviour
         float rowHeight = RowHeight;
         int nameSize = Mathf.Min(MaxNameFontSize, Mathf.RoundToInt(rowHeight * NameFontPerRow));
         int blockSize = Mathf.Min(MaxBlockFontSize, Mathf.RoundToInt((rowHeight - BlockInset) * BlockFontPerRow));
+
+        // The timeline is as long as the longest plan (plus some room), never shorter than
+        // the window; anything wider scrolls sideways.
+        float longest = 0f;
+        foreach (Character c in chars) longest = Mathf.Max(longest, c.PlanEndTime);
+        float seconds = Mathf.Max(Mathf.Max(longest + TimelineExtraSeconds, TimelineSeconds),
+                                  (timelineView.rect.width - 2 * TimelinePad) / pixelsPerSecond);
+        int markSeconds = Mathf.FloorToInt(seconds / MarkEverySeconds) * MarkEverySeconds;
+        timelineContent.sizeDelta = new Vector2(2 * TimelinePad + seconds * pixelsPerSecond, timelineContent.sizeDelta.y);
         for (int i = 0; i < chars.Count; i++)
         {
             Character c = chars[i];
@@ -549,10 +575,20 @@ public class PlanningUI : MonoBehaviour
             srt.sizeDelta = new Vector2(0, rowHeight - RowGap); srt.anchoredPosition = new Vector2(0, -i * rowHeight);
             timelineItems.Add(stripe.gameObject);
 
-            Text name = UIKit.NewText(timelineArea, c.DisplayName, nameSize, TextAnchor.MiddleRight,
+            Text name = UIKit.NewText(nameColumn, c.DisplayName, nameSize, TextAnchor.MiddleRight,
                                       selected ? RoleColor(c.Role) : UIKit.Muted, FontStyle.Bold);
             UIKit.Place(name.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(-NameRight, -i * rowHeight), new Vector2(NameColumnWidth, rowHeight));
             timelineItems.Add(name.gameObject);
+
+            // Tapping a name opens that character's plan, like tapping them on the map.
+            name.raycastTarget = true;
+            var pick = name.gameObject.AddComponent<Button>();
+            pick.targetGraphic = name;
+            pick.transition = Selectable.Transition.None;
+            pick.onClick.AddListener(() =>
+            {
+                if (clock.State == RunState.Planning && c != Selected) Select(c);
+            });
 
             foreach (Command cmd in c.Plan)
             {
@@ -578,13 +614,70 @@ public class PlanningUI : MonoBehaviour
         }
 
         // Second marks along the timeline.
-        for (int s = 0; s <= TimelineSeconds; s += MarkEverySeconds)
+        for (int s = 0; s <= markSeconds; s += MarkEverySeconds)
         {
             Text mark = UIKit.NewText(timelineArea, s + "s", MarkFontSize, TextAnchor.UpperCenter, UIKit.Muted);
             UIKit.Place(mark.rectTransform, new Vector2(0, 0), new Vector2(0.5f, 1), new Vector2(s * pixelsPerSecond, -MarkTop), MarkSize);
             timelineItems.Add(mark.gameObject);
         }
         playhead.SetAsLastSibling();
+
+        // A new command at the end of the selected plan is scrolled into view.
+        int planCount = Selected != null ? Selected.Plan.Count : 0;
+        if (Selected != null && (Selected != shownPlanOwner || planCount > shownPlanCount))
+        {
+            Canvas.ForceUpdateCanvases();
+            ScrollTimelineTo(Selected.PlanEndTime);
+        }
+        shownPlanOwner = Selected;
+        shownPlanCount = planCount;
+    }
+
+    Character shownPlanOwner;
+    int shownPlanCount;
+
+    /// <summary>Scrolls the timeline (only if needed) so that second t is inside the window.</summary>
+    void ScrollTimelineTo(float t)
+    {
+        float viewWidth = timelineView.rect.width;
+        float extra = timelineContent.rect.width - viewWidth;
+        if (extra <= 0f) return;
+        float x = TimelinePad + t * pixelsPerSecond;
+        float left = -timelineContent.anchoredPosition.x;
+        if (x >= left + TimelinePad && x <= left + viewWidth - TimelinePad) return;
+        float target = x < left + TimelinePad ? x - 4 * TimelinePad : x - viewWidth + 4 * TimelinePad;
+        timelineScroll.horizontalNormalizedPosition = Mathf.Clamp(target, 0f, extra) / extra;
+    }
+
+    /// <summary>A thin horizontal scrollbar (hidden by its ScrollRect when everything fits).</summary>
+    static Scrollbar NewScrollbar(string name, Transform parent)
+    {
+        Image back = UIKit.NewImage(name, parent, ScrollbarBack);
+        RectTransform area = UIKit.NewRect("Sliding Area", back.rectTransform);
+        UIKit.Stretch(area);
+        Image handle = UIKit.NewImage("Handle", area, ScrollbarHandle);
+        UIKit.Stretch(handle.rectTransform);
+        var bar = back.gameObject.AddComponent<Scrollbar>();
+        bar.handleRect = handle.rectTransform;
+        bar.targetGraphic = handle;
+        bar.direction = Scrollbar.Direction.LeftToRight;
+        return bar;
+    }
+
+    /// <summary>Sideways scrolling of content inside view: drag, mouse wheel or the scrollbar.</summary>
+    static ScrollRect NewHorizontalScroll(RectTransform view, RectTransform content, Scrollbar bar)
+    {
+        var scroll = view.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport = view;
+        scroll.content = content;
+        scroll.horizontal = true;
+        scroll.vertical = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.inertia = false;
+        scroll.scrollSensitivity = ScrollWheelSpeed;
+        scroll.horizontalScrollbar = bar;
+        scroll.horizontalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+        return scroll;
     }
 
     /// <summary>Screen rectangle of one command block in the selected character's row (for the tutorial).</summary>
@@ -672,23 +765,64 @@ public class PlanningUI : MonoBehaviour
         panelName = UIKit.NewText(prt, "", PanelNameFontSize, TextAnchor.MiddleLeft, UIKit.Gold, FontStyle.Bold);
         UIKit.Place(panelName.rectTransform, new Vector2(0, 1), new Vector2(0, 1), PanelNamePos, PanelNameSize);
 
-        actionBar = UIKit.NewRect("Actions", prt);
-        actionBar.anchorMin = new Vector2(0, 1); actionBar.anchorMax = new Vector2(1, 1); actionBar.pivot = new Vector2(0, 1);
-        actionBar.offsetMin = new Vector2(ActionBarLeft, -ActionBarBottom); actionBar.offsetMax = new Vector2(-ActionBarRight, -PanelTop);
+        // The action buttons scroll sideways (drag, mouse wheel or the thin bar under them)
+        // when they don't fit between the name and the Done button.
+        Image actionViewImage = UIKit.NewImage("Actions View", prt, Color.clear);
+        actionView = actionViewImage.rectTransform;
+        actionView.anchorMin = new Vector2(0, 1); actionView.anchorMax = new Vector2(1, 1); actionView.pivot = new Vector2(0, 1);
+        actionView.offsetMin = new Vector2(ActionBarLeft, -ActionBarBottom); actionView.offsetMax = new Vector2(-ActionBarRight, -PanelTop);
+        actionView.gameObject.AddComponent<RectMask2D>();
+
+        actionBar = UIKit.NewRect("Actions", actionView);
+        actionBar.anchorMin = new Vector2(0, 0); actionBar.anchorMax = new Vector2(0, 1); actionBar.pivot = new Vector2(0, 0.5f);
+        actionBar.offsetMin = Vector2.zero; actionBar.offsetMax = Vector2.zero;
         var layout = actionBar.gameObject.AddComponent<HorizontalLayoutGroup>();
         layout.spacing = ActionSpacing; layout.childControlWidth = true; layout.childControlHeight = true;
         layout.childForceExpandWidth = false; layout.childForceExpandHeight = true;
+        actionBar.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        Scrollbar actionScrollbar = NewScrollbar("Actions Scrollbar", prt);
+        var abr = (RectTransform)actionScrollbar.transform;
+        abr.anchorMin = new Vector2(0, 1); abr.anchorMax = new Vector2(1, 1); abr.pivot = new Vector2(0, 1);
+        abr.offsetMin = new Vector2(ActionBarLeft, -ActionBarBottom - ScrollbarGap - ScrollbarHeight);
+        abr.offsetMax = new Vector2(-ActionBarRight, -ActionBarBottom - ScrollbarGap);
+        NewHorizontalScroll(actionView, actionBar, actionScrollbar);
 
         doneButton = UIKit.NewButton(prt, "Done", ClosePanel, UIKit.Green, DoneFontSize);
         UIKit.Place((RectTransform)doneButton.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Margin, -PanelTop), DoneButtonSize);
 
-        Image area = UIKit.NewImage("Timeline", prt, new Color(1, 1, 1, RowAlpha));
+        // The character names stay put; the rows to their right scroll sideways as the plans grow.
+        nameColumn = UIKit.NewRect("Names", prt);
+        nameColumn.anchorMin = new Vector2(0, 0); nameColumn.anchorMax = new Vector2(1, 1); nameColumn.pivot = new Vector2(0, 1);
+        nameColumn.offsetMin = new Vector2(TimelineLeft, timelineBottomInset);
+        nameColumn.offsetMax = new Vector2(-Margin, -timelineTopInset);
+
+        Image view = UIKit.NewImage("Timeline View", prt, new Color(1, 1, 1, RowAlpha));
+        timelineView = view.rectTransform;
+        timelineView.anchorMin = new Vector2(0, 0); timelineView.anchorMax = new Vector2(1, 1); timelineView.pivot = new Vector2(0, 1);
+        timelineView.offsetMin = new Vector2(TimelineLeft, timelineBottomInset - MarkStrip);
+        timelineView.offsetMax = new Vector2(-Margin, -timelineTopInset);
+        view.gameObject.AddComponent<RectMask2D>();
+
+        // The scrolled content: a little room on the left so the "0s" mark isn't cut off.
+        timelineContent = UIKit.NewRect("Timeline Content", timelineView);
+        timelineContent.anchorMin = new Vector2(0, 0); timelineContent.anchorMax = new Vector2(0, 1); timelineContent.pivot = new Vector2(0, 1);
+        timelineContent.offsetMin = Vector2.zero; timelineContent.offsetMax = new Vector2(2 * TimelinePad + TimelineSeconds * pixelsPerSecond, 0);
+
+        Image area = UIKit.NewImage("Timeline", timelineContent, Color.clear);
         timelineArea = area.rectTransform;
         area.gameObject.AddComponent<TimelineScrubber>().ui = this;
         timelineArea.anchorMin = new Vector2(0, 0); timelineArea.anchorMax = new Vector2(1, 1);
         timelineArea.pivot = new Vector2(0, 1);
-        timelineArea.offsetMin = new Vector2(TimelineLeft, timelineBottomInset);
-        timelineArea.offsetMax = new Vector2(-Margin, -timelineTopInset);
+        timelineArea.offsetMin = new Vector2(TimelinePad, MarkStrip);   // the second marks sit under the rows
+        timelineArea.offsetMax = new Vector2(-TimelinePad, 0);
+
+        Scrollbar timelineScrollbar = NewScrollbar("Timeline Scrollbar", prt);
+        var tbr = (RectTransform)timelineScrollbar.transform;
+        tbr.anchorMin = new Vector2(0, 0); tbr.anchorMax = new Vector2(1, 0); tbr.pivot = new Vector2(0, 0);
+        tbr.offsetMin = new Vector2(TimelineLeft, timelineBottomInset - MarkStrip - ScrollbarGap - ScrollbarHeight);
+        tbr.offsetMax = new Vector2(-Margin, timelineBottomInset - MarkStrip - ScrollbarGap);
+        timelineScroll = NewHorizontalScroll(timelineView, timelineContent, timelineScrollbar);
 
         Image ph = UIKit.NewImage("Playhead", timelineArea, UIKit.Gold);
         ph.raycastTarget = false;

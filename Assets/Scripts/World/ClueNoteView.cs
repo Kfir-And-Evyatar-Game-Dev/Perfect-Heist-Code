@@ -55,8 +55,15 @@ public class ClueNoteView : MonoBehaviour
     {
         if (clock == null || world == null) return false;
         var fixtures = FindFirstObjectByType<HeistMapFixtures>();
-        note = fixtures != null ? fixtures.FixtureAt(clue.cell) : null;
-        if (note == null) return false;
+        if (fixtures == null) return false;
+        note = fixtures.FixtureAt(clue.cell);
+        if (note == null)
+        {
+            // Not a paper note (e.g. the code on the terminal's screen): it stays where it is,
+            // so there is nothing to move and no reason to keep looking every frame.
+            enabled = false;
+            return false;
+        }
         homePosition = note.position;
         homeScale = note.localScale;
         return true;

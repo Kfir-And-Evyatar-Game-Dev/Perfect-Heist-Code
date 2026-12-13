@@ -167,6 +167,9 @@ public class DisableCameraCommand : Command
     public override float Duration => 0f;
 
     public override void Begin(Character character) => Camera.DisableFor(Seconds);
+
+    /// <summary>The planning screen shows the camera switched off at this time too.</summary>
+    public override void ApplyEffects(Character character) => Camera.PlanOff(StartTime, Seconds);
 }
 
 /// <summary>
@@ -434,7 +437,8 @@ public class DistractCommand : Command
         // he stands and waits for her, so a walking guard can be caught too.
         stopFrom = startTime;
         for (float s = ApproachStart(character); s < startTime; s += CallCheckStep)
-            if (Vector2.Distance(character.PositionAt(s), Guard.PositionAt(s, this)) <= CallReach)
+            if (Vector2.Distance(character.PositionAt(s), Guard.PositionAt(s, this)) <= CallReach &&
+                CanSee(character, map, character.PositionAt(s), Guard.PositionAt(s, this), s))
             {
                 stopFrom = s;
                 break;
@@ -462,8 +466,15 @@ public class DistractCommand : Command
         if (character.Role != CharacterRole.Impostor) Problem = "Only the Impostor can distract a guard.";
         else if (Vector2.Distance(guardAt, fromCell) > Reach)
             Problem = $"The Impostor must end up within {Reach:0} cells of the guard. Walk closer to him or wait for him.";
+        else if (!CanSee(character, map, fromCell, guardAt, stopFrom))
+            Problem = "The Impostor can't talk to the guard through a wall. Walk to where he can see her.";
         return true;
     }
+
+    /// <summary>She and the guard can see each other: no wall or closed door between them.</summary>
+    static bool CanSee(Character character, MapBuilder map, Vector2 her, Vector2 guard, float t) =>
+        map.HasLineOfSight(her, guard) &&
+        (character.World == null || !character.World.DoorBlocksSight(her, guard, t));
 
     public override void ApplyEffects(Character character) =>
         Guard.AddDistraction(StartTime, seconds, character, stopFrom, ApproachStart(character), this);

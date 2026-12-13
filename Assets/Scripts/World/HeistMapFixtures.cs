@@ -100,6 +100,8 @@ public sealed class HeistMapFixtures : MonoBehaviour
     [SerializeField, Min(0f)] float lightSpeed = 1.2f;
 
     readonly List<SpriteRenderer> pulses = new();
+    readonly List<Vector2Int> pulseCells = new();   // the cell of each beam (to go dark when its laser is off)
+    LevelSpawner spawner;
     readonly List<FixtureLight> lights = new();
     readonly Dictionary<Vector2Int, Transform> notes = new();
 
@@ -155,7 +157,7 @@ public sealed class HeistMapFixtures : MonoBehaviour
         {
             Vector2 boxSize = art == null ? item.size : artSize * BoxBehindArt;
             SpriteRenderer box = AddSprite(fixture.transform, "Box", map.WallLineSprite, item.color, boxSize, fixtureSortingOrder);
-            if (item.pulse) pulses.Add(box);
+            if (item.pulse) { pulses.Add(box); pulseCells.Add(item.cell); }
         }
         if (art != null) AddSprite(fixture.transform, "Picture", art, Color.white, artSize, fixtureSortingOrder + PictureLayer);
 
@@ -248,11 +250,16 @@ public sealed class HeistMapFixtures : MonoBehaviour
     void Update()
     {
         float alpha = Mathf.Lerp(pulseMinAlpha, 1f, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * pulseSpeed));
-        foreach (SpriteRenderer beam in pulses)
+        if (spawner == null && pulses.Count > 0) spawner = FindFirstObjectByType<LevelSpawner>();
+        for (int i = 0; i < pulses.Count; i++)
         {
-            Color color = beam.color;
-            color.a = alpha;
-            beam.color = color;
+            // A beam whose laser is switched off (by the Technician or the terminal) goes dark,
+            // both in the run and when the planning timeline is scrubbed.
+            Door laser = spawner != null && spawner.World != null ? spawner.World.DoorAt(pulseCells[i]) : null;
+            bool off = laser != null && spawner.Clock != null && laser.IsOpenAt(spawner.Clock.CurrentTime);
+            Color color = pulses[i].color;
+            color.a = off ? 0f : alpha;
+            pulses[i].color = color;
         }
 
         foreach (FixtureLight light in lights)

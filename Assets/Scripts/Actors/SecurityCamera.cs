@@ -46,7 +46,24 @@ public class SecurityCamera : MonoBehaviour
         ResetState();
     }
 
-    public bool IsDisabledAt(float t) => t < disabledUntil;
+    /// <summary>
+    /// Switched off at time t: in the run, since the Hacker's command began; while planning,
+    /// by any planned "Cam off" (so scrubbing the timeline shows it).
+    /// </summary>
+    public bool IsDisabledAt(float t)
+    {
+        if (t < disabledUntil) return true;
+        if (clock == null || clock.State != RunState.Planning) return false;
+        foreach (Vector2 off in plannedOff)
+            if (t >= off.x && t < off.y) return true;
+        return false;
+    }
+
+    readonly System.Collections.Generic.List<Vector2> plannedOff = new System.Collections.Generic.List<Vector2>();
+
+    public void ClearPlannedOff() => plannedOff.Clear();
+
+    public void PlanOff(float from, float seconds) => plannedOff.Add(new Vector2(from, from + seconds));
 
     public void DisableFor(float seconds) => disabledUntil = clock.RunTime + seconds;
 

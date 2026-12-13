@@ -87,6 +87,7 @@ public class LevelSpawner : MonoBehaviour
         World = new HeistWorld(difficulty) { Map = map };
         Spawn();
         World.Guards.AddRange(guards);
+        World.Cameras.AddRange(cameras);
         if (useDemoPlan) ApplyDemoPlan();
         clock.SetActors(characters, guards, cameras, diamonds, vans);
         clock.SetDifficulty(difficulty);

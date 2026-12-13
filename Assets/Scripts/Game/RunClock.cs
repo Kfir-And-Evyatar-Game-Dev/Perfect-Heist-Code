@@ -137,7 +137,10 @@ public class RunClock : MonoBehaviour
         if (AlarmRaised && CheckCaught()) return;
 
         float limit = difficulty != null ? difficulty.RunTimeLimit : 0f;
-        if (limit > 0f && RunTime > limit)
+        // Once everyone is in the van with the diamond the clock has been beaten: the van
+        // only needs a moment to drive off the map.
+        bool escaping = characters.TrueForAll(c => c.Boarded) && characters.Exists(c => c.HasDiamond);
+        if (limit > 0f && RunTime > limit && !escaping)
         {
             End(false, $"Time is up: the crew had to be in the van within {limit:0} seconds.");
             return;

@@ -87,7 +87,7 @@ public class TeamSelectScreen : MonoBehaviour
         popupPortrait.color = available ? Color.white : LockedInfoPortraitColor;
         popupName.text = info.name;
         popupTagline.text = info.tagline;
-        popupAbilities.text = "• " + info.abilities[0] + "\n• " + info.abilities[1];
+        popupAbilities.text = "• " + string.Join("\n• ", info.abilities);
         popup.SetActive(true);
         Refresh();
     }
@@ -243,6 +243,9 @@ public class TeamSelectScreen : MonoBehaviour
 
         popupAbilities = UIKit.NewText(prt, "", InfoSkillsFontSize, TextAnchor.UpperLeft, Color.white);
         UIKit.Place(popupAbilities.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(InfoTextX, InfoAbilitiesY), new Vector2(InfoTextWidth, InfoAbilitiesHeight));
+        popupAbilities.resizeTextForBestFit = true;   // longer skill lines shrink instead of spilling out
+        popupAbilities.resizeTextMinSize = InfoSkillsFontSize / 2;
+        popupAbilities.resizeTextMaxSize = InfoSkillsFontSize;
 
         popupNote = UIKit.NewText(prt, "", InfoNoteFontSize, TextAnchor.MiddleLeft, InfoNoteColor);
         UIKit.Place(popupNote.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(InfoTextX, InfoNoteY), new Vector2(InfoTextWidth, InfoLineHeight));

@@ -11,6 +11,7 @@ public class HeistWorld
     public readonly List<Door> Doors = new List<Door>();
     public readonly List<Vector2Int> Terminals = new List<Vector2Int>();
     public readonly List<Guard> Guards = new List<Guard>();
+    public readonly List<SecurityCamera> Cameras = new List<SecurityCamera>();
     public DifficultySettings Settings { get; }
 
     /// <summary>The safe around the diamond, or null when the diamond lies free (tutorial).</summary>
@@ -145,6 +146,7 @@ public class HeistWorld
     {
         foreach (Door d in Doors) d.ClearOpenings();
         foreach (Guard g in Guards) g.ClearDistractions();
+        foreach (SecurityCamera c in Cameras) c.ClearPlannedOff();
         Safe?.ClearOpenings();
         presses.Clear();
     }
