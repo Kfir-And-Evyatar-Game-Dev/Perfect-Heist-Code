@@ -10,6 +10,8 @@
 | | |
 |---|---|
 | **לשחק בדפדפן** | **[kfir-and-evyatar.itch.io/perfect-heist-prototype](https://kfir-and-evyatar.itch.io/perfect-heist-prototype)** (גם בטלפון, לרוחב) |
+| **מטלה 7, חלק ב': שאלות לבדיקות המשחק** | [Assignment-7-Part-B.md](Assignment-7-Part-B.md) |
+| **מטלה 7, חלק ג': בוטים ותוצאות** | [Assignment-7-Part-C.md](Assignment-7-Part-C.md), [יומן 90 ההרצות](Assignment-7-Playtest-Results.txt) |
 | **רכיבים דרמטיים (מטלה 5)** | [dramatic-elements.md (במאגר העיצוב)](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Design/blob/main/dramatic-elements.md) |
 | **לשחק בעלילה (Twine)** | **[גרסת הדפדפן של הסיפור](https://kfir-and-evyatar-game-dev.github.io/Perfect-Heist-Design/twine/perfect-heist-story.html)**, [קובץ המקור](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Design/blob/main/twine/perfect-heist-story.twee) |
 | **אירוע חי (Live Ops) ואיך בודקים אותו** | [מטלה 5: בדיקת האירוע החי](#מטלה-5-בדיקת-האירוע-החי-live-ops) (בהמשך הקובץ) |
