@@ -11,8 +11,8 @@ public static class PlayerProgress
 
     public static bool TutorialCompleted
     {
-        get => GetFlag(TutorialCompletedKey);
-        set => SetFlag(TutorialCompletedKey, value);
+        get => CloudProgress.Ready ? CloudProgress.TutorialCompleted : GetFlag(TutorialCompletedKey);
+        set { if (CloudProgress.Ready) { if (value) CloudProgress.CompleteTutorial(); } else SetFlag(TutorialCompletedKey, value); }
     }
 
     /// <summary>True once the opening story was watched (or skipped).</summary>

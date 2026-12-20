@@ -454,6 +454,7 @@ public class PlanningUI : MonoBehaviour
 
     void HandleRunEnded(bool success, string reason)
     {
+        CloudProgress.RecordRun(spawner.Session, clock.RunTime, success, clock.AlarmRaised, reason);
         if (success)
         {
             SetStatus("Heist complete!");

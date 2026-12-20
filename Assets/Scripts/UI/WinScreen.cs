@@ -16,6 +16,12 @@ public class WinScreen : MonoBehaviour
     /// <summary>Given by ScreenBootstrap.</summary>
     public HeistSession Session { get; set; }
 
+    Text cloudStatus;
+    void Update()
+    {
+        if (cloudStatus != null) cloudStatus.text = CloudProgress.Status;
+    }
+
     void Start()
     {
         HeistSession session = Session;
@@ -38,6 +44,13 @@ public class WinScreen : MonoBehaviour
             $"{level}\n{StarText(session)}\nRun time: {session.LastRunTime:0.0} seconds\nAttempts: {Mathf.Max(1, session.Attempts)}\n\n{extra}",
             StatsFontSize, TextAnchor.UpperCenter, Color.white);
         UIKit.Place(stats.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, StatsY), StatsSize);
+
+        if (CloudProgress.Ready)
+        {
+            cloudStatus = UIKit.NewText(canvas, CloudProgress.Status, 26, TextAnchor.MiddleCenter, UIKit.Muted);
+            UIKit.Place(cloudStatus.rectTransform, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 15), new Vector2(1500, 55));
+            _ = CloudProgress.Flush();
+        }
 
         Button home = UIKit.NewButton(canvas, "Home", SceneFlow.ShowMainMenu, null, ButtonFontSize);
         UIKit.Place((RectTransform)home.transform, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(-ButtonGap, ButtonsY), ButtonSize);

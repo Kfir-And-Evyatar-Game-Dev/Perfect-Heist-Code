@@ -27,6 +27,7 @@ public class MainMenuScreen : MonoBehaviour
     public HeistSession Session { get; set; }
 
     Text eventBanner;
+    Text cloudStatus;
 
     void Start() => Build();
 
@@ -72,6 +73,40 @@ public class MainMenuScreen : MonoBehaviour
         UIKit.Place(eventBanner.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, BannerY), BannerSize);
         ShowLiveEvent();
         if (!LiveConfigLoader.IsLoaded) LiveConfigLoader.Loaded += ShowLiveEvent;
+
+        if (CloudProgress.Ready)
+        {
+            cloudStatus = UIKit.NewText(canvas, "", 25, TextAnchor.MiddleRight, UIKit.Muted);
+            UIKit.Place(cloudStatus.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -105), new Vector2(750, 70));
+            Button logout = UIKit.NewButton(canvas, "Sign out", SignOut, UIKit.ButtonColor, 28);
+            UIKit.Place((RectTransform)logout.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -30), new Vector2(180, 65));
+            _ = CloudProgress.Flush();
+        }
+        else if (!Application.isEditor)
+        {
+            new GameObject("Account screen").AddComponent<CloudAccountScreen>().Build(canvas);
+        }
+        else
+        {
+            Button account = UIKit.NewButton(canvas, "Cloud account", () =>
+                new GameObject("Account screen").AddComponent<CloudAccountScreen>().Build(canvas), UIKit.ButtonColor, 28);
+            UIKit.Place((RectTransform)account.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -30), new Vector2(250, 65));
+        }
+    }
+
+    void Update()
+    {
+        if (cloudStatus != null) cloudStatus.text = CloudProgress.Username + " | " + CloudProgress.Status;
+    }
+
+    bool signingOut;
+
+    async void SignOut()
+    {
+        if (signingOut) return;
+        signingOut = true;
+        await CloudProgress.Logout();
+        SceneFlow.ShowMainMenu();
     }
 
     void ShowLiveEvent()
