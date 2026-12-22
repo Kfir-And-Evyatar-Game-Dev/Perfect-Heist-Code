@@ -43,6 +43,10 @@
 
 ![התפריט עם ההתקדמות מהענן](Docs/screenshots/menu-after-login.png)
 
+הנתונים של `user2` ב־Unity Cloud Save:
+
+![Unity Cloud Save](Docs/screenshots/cloud-save-data.png)
+
 [לוח נתוני השחקנים ב־Unity Cloud](https://cloud.unity.com/organizations/18968534173523/projects/a7de7028-521f-4a08-abe0-de9f2aa63c31)
 
 ### מטלה 8, חלק ג׳ — בדיקות משחק אנושיות
