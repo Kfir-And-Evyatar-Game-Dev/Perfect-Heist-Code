@@ -11,7 +11,9 @@ public class WinScreen : MonoBehaviour
     const float DiamondY = -60f, TitleY = -310f, StatsY = -470f, ButtonsY = 80f, ButtonGap = 20f;
     static readonly Vector2 DiamondSize = new Vector2(260f, 230f), TitleSize = new Vector2(1600f, 150f);
     static readonly Vector2 StatsSize = new Vector2(1500f, 300f), ButtonSize = new Vector2(360f, 110f);
-    const int TitleFontSize = 120, StatsFontSize = 44, ButtonFontSize = 40;
+    const int TitleFontSize = 120, StatsFontSize = 44, ButtonFontSize = 40, CloudStatusFontSize = 26;
+    const float CloudStatusY = 15f;
+    static readonly Vector2 CloudStatusSize = new Vector2(1500f, 55f);
 
     /// <summary>Given by ScreenBootstrap.</summary>
     public HeistSession Session { get; set; }
@@ -31,10 +33,10 @@ public class WinScreen : MonoBehaviour
         UIKit.Stretch(bg.rectTransform);
 
         Image diamond = UIKit.NewSprite("Diamond", canvas, Resources.Load<Sprite>("Portraits/Diamond"), Color.white);
-        UIKit.Place(diamond.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, DiamondY), DiamondSize);
+        UIKit.Place(diamond.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, DiamondY), DiamondSize);
 
         Text title = UIKit.NewText(canvas, "HEIST COMPLETE!", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, TitleY), TitleSize);
+        UIKit.Place(title.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, TitleY), TitleSize);
 
         string level = session.CurrentLevel != null ? session.CurrentLevel.title : "Heist";
         string extra = session.CurrentLevel != null && session.CurrentLevel.isTutorial
@@ -43,20 +45,20 @@ public class WinScreen : MonoBehaviour
         Text stats = UIKit.NewText(canvas,
             $"{level}\n{StarText(session)}\nRun time: {session.LastRunTime:0.0} seconds\nAttempts: {Mathf.Max(1, session.Attempts)}\n\n{extra}",
             StatsFontSize, TextAnchor.UpperCenter, Color.white);
-        UIKit.Place(stats.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, StatsY), StatsSize);
+        UIKit.Place(stats.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, StatsY), StatsSize);
 
         if (CloudProgress.Ready)
         {
-            cloudStatus = UIKit.NewText(canvas, CloudProgress.Status, 26, TextAnchor.MiddleCenter, UIKit.Muted);
-            UIKit.Place(cloudStatus.rectTransform, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 15), new Vector2(1500, 55));
+            cloudStatus = UIKit.NewText(canvas, CloudProgress.Status, CloudStatusFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
+            UIKit.Place(cloudStatus.rectTransform, UIKit.BottomCenter, UIKit.BottomCenter, new Vector2(0, CloudStatusY), CloudStatusSize);
             _ = CloudProgress.Flush();
         }
 
         Button home = UIKit.NewButton(canvas, "Home", SceneFlow.ShowMainMenu, null, ButtonFontSize);
-        UIKit.Place((RectTransform)home.transform, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(-ButtonGap, ButtonsY), ButtonSize);
+        UIKit.Place((RectTransform)home.transform, UIKit.BottomCenter, new Vector2(1f, 0f), new Vector2(-ButtonGap, ButtonsY), ButtonSize);
 
         Button again = UIKit.NewButton(canvas, "Play again", PlayAgain, UIKit.Green, ButtonFontSize);
-        UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(ButtonGap, ButtonsY), ButtonSize);
+        UIKit.Place((RectTransform)again.transform, UIKit.BottomCenter, new Vector2(0f, 0f), new Vector2(ButtonGap, ButtonsY), ButtonSize);
     }
 
     /// <summary>The rating as text (the UI font has no star symbol).</summary>

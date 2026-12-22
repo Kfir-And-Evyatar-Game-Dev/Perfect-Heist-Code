@@ -11,6 +11,7 @@ public class GuideOverlay : MonoBehaviour
 {
     const float Padding = 12f;
     const float HaloWidth = 7f;
+    const int Below = 0, Above = 1, LeftSide = 2, RightSide = 3;   // index of each dark panel and halo bar
     const int Sides = 4;                        // dark panels and halo bars: below, above, left, right
     const int OverlaySortOrder = 100;           // above every other screen
     const float DimAlpha = 0.6f;
@@ -81,7 +82,7 @@ public class GuideOverlay : MonoBehaviour
 
         arrow = UIKit.NewText(root, "▼", ArrowFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
         Pivot0(arrow.rectTransform);
-        arrow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        arrow.rectTransform.pivot = UIKit.Middle;
         arrow.rectTransform.sizeDelta = ArrowSize;
 
         Image b = UIKit.NewImage("Bubble", root, BubbleColor);
@@ -89,7 +90,7 @@ public class GuideOverlay : MonoBehaviour
         bubbleText = UIKit.NewText(bubble, "", BubbleFontSize, TextAnchor.MiddleLeft, BubbleTextColor);
         UIKit.Stretch(bubbleText.rectTransform, BubbleTextSide, BubbleTextTopBottom, BubbleTextSide, BubbleTextTopBottom);
         hintText = UIKit.NewText(bubble, "", HintFontSize, TextAnchor.UpperCenter, HintColor, FontStyle.Bold);
-        UIKit.Place(hintText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), HintPos, HintSize);
+        UIKit.Place(hintText.rectTransform, UIKit.BottomCenter, UIKit.TopCenter, HintPos, HintSize);
 
         bubbleButton = UIKit.NewButton(bubble, "Got it", () => onBubbleButton?.Invoke(), UIKit.Green);
         UIKit.Place((RectTransform)bubbleButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-ButtonEdge, GotItBottom), GotItSize);
@@ -103,7 +104,7 @@ public class GuideOverlay : MonoBehaviour
 
     static void Pivot0(RectTransform rt)
     {
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.anchorMin = rt.anchorMax = UIKit.Middle;
         rt.pivot = Vector2.zero;
     }
 
@@ -181,10 +182,10 @@ public class GuideOverlay : MonoBehaviour
         }
 
         // Four dark panels around the hole.
-        SetRect(dims[0], r.xMin, r.yMin, r.width, Mathf.Max(0, hole.yMin - r.yMin));          // below
-        SetRect(dims[1], r.xMin, hole.yMax, r.width, Mathf.Max(0, r.yMax - hole.yMax));        // above
-        SetRect(dims[2], r.xMin, hole.yMin, Mathf.Max(0, hole.xMin - r.xMin), hole.height);    // left
-        SetRect(dims[3], hole.xMax, hole.yMin, Mathf.Max(0, r.xMax - hole.xMax), hole.height); // right
+        SetRect(dims[Below], r.xMin, r.yMin, r.width, Mathf.Max(0, hole.yMin - r.yMin));          // below
+        SetRect(dims[Above], r.xMin, hole.yMax, r.width, Mathf.Max(0, r.yMax - hole.yMax));        // above
+        SetRect(dims[LeftSide], r.xMin, hole.yMin, Mathf.Max(0, hole.xMin - r.xMin), hole.height);    // left
+        SetRect(dims[RightSide], hole.xMax, hole.yMin, Mathf.Max(0, r.xMax - hole.xMax), hole.height); // right
 
         // Pulsing halo and bouncing arrow.
         bool show = holeSource != null;
@@ -197,10 +198,10 @@ public class GuideOverlay : MonoBehaviour
         if (show)
         {
             float w = HaloWidth;
-            SetRect(halo[0], hole.xMin - w, hole.yMin - w, hole.width + 2 * w, w);
-            SetRect(halo[1], hole.xMin - w, hole.yMax, hole.width + 2 * w, w);
-            SetRect(halo[2], hole.xMin - w, hole.yMin, w, hole.height);
-            SetRect(halo[3], hole.xMax, hole.yMin, w, hole.height);
+            SetRect(halo[Below], hole.xMin - w, hole.yMin - w, hole.width + Numbers.Twice * w, w);
+            SetRect(halo[Above], hole.xMin - w, hole.yMax, hole.width + Numbers.Twice * w, w);
+            SetRect(halo[LeftSide], hole.xMin - w, hole.yMin, w, hole.height);
+            SetRect(halo[RightSide], hole.xMax, hole.yMin, w, hole.height);
         }
 
         arrow.enabled = show;
@@ -216,10 +217,10 @@ public class GuideOverlay : MonoBehaviour
 
         // Speech bubble on the half of the screen away from the target.
         float bubbleH = BubbleHeight;
-        bubble.anchorMin = bubble.anchorMax = new Vector2(0.5f, 0.5f);
-        bubble.pivot = new Vector2(0.5f, 0.5f);
+        bubble.anchorMin = bubble.anchorMax = UIKit.Middle;
+        bubble.pivot = UIKit.Middle;
         bubble.sizeDelta = new Vector2(BubbleWidth, bubbleH);
-        float by = show ? (targetLow ? r.yMax - bubbleH / 2 - BubbleTopGap : r.yMin + bubbleH / 2 + BubbleBottomGap) : r.center.y;
+        float by = show ? (targetLow ? r.yMax - bubbleH * Numbers.Half - BubbleTopGap : r.yMin + bubbleH * Numbers.Half + BubbleBottomGap) : r.center.y;
         bubble.anchoredPosition = new Vector2(r.center.x, by);
         bubbleText.rectTransform.offsetMax = new Vector2(bubbleButton.gameObject.activeSelf ? -BubbleTextRightWithButton : -BubbleTextSide, -BubbleTextTopBottom);
 

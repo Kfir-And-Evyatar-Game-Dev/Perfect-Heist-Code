@@ -61,21 +61,21 @@ public class CameraFit : MonoBehaviour
         EnsurePanZoom();
 
         float free = Mathf.Max(MinFreeScreen, 1f - topFraction - bottomFraction);
-        float width = map.Width + margin * 2f;
-        float height = map.Height + margin * 2f;
+        float width = map.Width + margin * Numbers.Twice;
+        float height = map.Height + margin * Numbers.Twice;
 
         // Orthographic size = half the visible height. The map must fit the free strip
         // in height, and the whole screen in width. The player's zoom brings it closer.
-        float size = Mathf.Max(height / (2f * free), width / (2f * cam.aspect)) / panZoom.Zoom;
+        float size = Mathf.Max(height / (Numbers.Twice * free), width / (Numbers.Twice * cam.aspect)) / panZoom.Zoom;
 
         // Keep the player's pan inside the map, given what's visible at this size.
-        var visible = new Vector2(2f * size * cam.aspect, 2f * size * free);
+        var visible = new Vector2(Numbers.Twice * size * cam.aspect, Numbers.Twice * size * free);
         panZoom.KeepInside(new Vector2(width, height), visible);
 
         // Put the map's centre in the middle of the free strip, then add the pan.
-        float freeCenter = bottomFraction + free / 2f;          // 0 = bottom of screen, 1 = top
-        float y = map.Height / 2f - (freeCenter - 0.5f) * 2f * size;
-        var target = new Vector3(map.Width / 2f + panZoom.Pan.x, y + panZoom.Pan.y, transform.position.z);
+        float freeCenter = bottomFraction + free * Numbers.Half;          // 0 = bottom of screen, 1 = top
+        float y = map.Height * Numbers.Half - (freeCenter - Numbers.Half) * Numbers.Twice * size;
+        var target = new Vector3(map.Width * Numbers.Half + panZoom.Pan.x, y + panZoom.Pan.y, transform.position.z);
 
         if (!snapped)
         {

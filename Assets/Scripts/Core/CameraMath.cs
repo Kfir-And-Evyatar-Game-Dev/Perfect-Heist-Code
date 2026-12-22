@@ -12,7 +12,7 @@ public static class CameraMath
     /// </summary>
     public static Vector2 ClampPan(Vector2 pan, Vector2 mapSize, Vector2 visibleSize)
     {
-        Vector2 max = Vector2.Max(Vector2.zero, (mapSize - visibleSize) / 2f);
+        Vector2 max = Vector2.Max(Vector2.zero, (mapSize - visibleSize) * Numbers.Half);
         return new Vector2(Mathf.Clamp(pan.x, -max.x, max.x), Mathf.Clamp(pan.y, -max.y, max.y));
     }
 

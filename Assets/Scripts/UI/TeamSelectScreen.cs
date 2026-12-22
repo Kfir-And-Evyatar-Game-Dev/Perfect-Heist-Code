@@ -13,7 +13,7 @@ public class TeamSelectScreen : MonoBehaviour
     // Layout, in pixels at the 1920x1080 reference resolution.
     const float Edge = 40f;                    // gap from the screen and window edges
     const float BottomEdge = 50f, WideEdge = 80f;
-    static readonly Vector2 BackButtonSize = new Vector2(220f, 80f);
+    static readonly Vector2 BackButtonSize = new Vector2(220f, 80f), ShowGuideButtonSize = new Vector2(260f, 80f);
     const int TitleFontSize = 80, SubtitleFontSize = 34, CrewFontSize = 40, StartFontSize = 38;
     static readonly Vector2 TitleSize = new Vector2(1200f, 110f);
     const float SubtitleY = -160f;
@@ -39,6 +39,7 @@ public class TeamSelectScreen : MonoBehaviour
     const float InfoNameY = -40f, InfoTaglineY = -125f, InfoSkillsY = -195f, InfoAbilitiesY = -250f, InfoNoteY = 130f;
     const float InfoNameHeight = 80f, InfoLineHeight = 50f, InfoAbilitiesHeight = 160f;
     const int InfoNameFontSize = 64, InfoTaglineFontSize = 32, InfoSkillsFontSize = 34, InfoNoteFontSize = 30, AddFontSize = 36;
+    const int MaxTextShrink = 2;               // long skill text may shrink to half its size
     static readonly Color InfoNoteColor = new Color(1f, 0.6f, 0.4f);
     static readonly Vector2 AddButtonSize = new Vector2(380f, 90f), CloseButtonSize = new Vector2(200f, 90f);
 
@@ -67,13 +68,24 @@ public class TeamSelectScreen : MonoBehaviour
 
     Text crewText;
     Button startButton;
+    Button showGuideButton;   // only in the tutorial, after the guide was skipped
 
     void Start()
     {
         level = Session.CurrentLevel;
+        RestoreCrew();
         Build();
         Refresh();
         if (level.isTutorial) RunTutorialGuide();
+    }
+
+    /// <summary>Starts with the crew the signed-in player last used here. The tutorial guide needs an empty crew.</summary>
+    void RestoreCrew()
+    {
+        CloudProgress.LevelResult result = CloudProgress.ResultOf(level);
+        if (level.isTutorial || result == null) return;
+        foreach (CharacterRole role in result.LastCrew)
+            if (level.Allows(role) && !crew.Contains(role) && crew.Count < level.teamSize) crew.Add(role);
     }
 
     // ------------------------------------------------------------------ actions
@@ -103,6 +115,7 @@ public class TeamSelectScreen : MonoBehaviour
 
     void Refresh()
     {
+        if (showGuideButton != null) showGuideButton.gameObject.SetActive(GuideRunner.AreSkipped(Session));
         foreach (var pair in inCrewBadges) pair.Value.SetActive(crew.Contains(pair.Key));
         crewText.text = $"Crew: {crew.Count} / {level.teamSize}";
         startButton.interactable = crew.Count == level.teamSize;
@@ -125,6 +138,17 @@ public class TeamSelectScreen : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ tutorial
+
+    /// <summary>The "Show guide" button: brings the guide back after "Skip tutorial", from its first step.</summary>
+    void ShowGuideAgain()
+    {
+        GuideRunner.SetSkipped(Session, false);
+        crew.Clear();
+        shown = null;
+        popup.SetActive(false);
+        Refresh();
+        RunTutorialGuide();
+    }
 
     void RunTutorialGuide()
     {
@@ -151,7 +175,7 @@ public class TeamSelectScreen : MonoBehaviour
             GuideStep.Tap("Your crew is ready! Tap 'Start planning'.",
                           () => UIKit.ScreenRect((RectTransform)startButton.transform),
                           () => false),
-        });
+        }, Refresh);   // after a skip, Refresh shows the "Show guide" button
     }
 
     // ------------------------------------------------------------------ building
@@ -165,15 +189,21 @@ public class TeamSelectScreen : MonoBehaviour
         Button back = UIKit.NewButton(canvas, "< Home", SceneFlow.ShowMainMenu);
         UIKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Edge, -Edge), BackButtonSize);
 
+        if (level.isTutorial)
+        {
+            showGuideButton = UIKit.NewButton(canvas, "Show guide", ShowGuideAgain);
+            UIKit.Place((RectTransform)showGuideButton.transform, Vector2.one, Vector2.one, new Vector2(-Edge, -Edge), ShowGuideButtonSize);
+        }
+
         Text title = UIKit.NewText(canvas, "Choose your crew", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -Edge), TitleSize);
+        UIKit.Place(title.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, -Edge), TitleSize);
 
         Text sub = UIKit.NewText(canvas, $"{level.title}: this heist needs {level.teamSize} crew members. Tap a character to see their skills.",
                                  SubtitleFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
-        UIKit.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, SubtitleY), SubtitleSize);
+        UIKit.Place(sub.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, SubtitleY), SubtitleSize);
 
         RectTransform row = UIKit.NewRect("Characters", canvas);
-        UIKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, CardRowY), CardRowSize);
+        UIKit.Place(row, UIKit.Middle, UIKit.Middle, new Vector2(0, CardRowY), CardRowSize);
         var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
         layout.spacing = CardSpacing;
         layout.childControlWidth = layout.childControlHeight = true;
@@ -200,15 +230,15 @@ public class TeamSelectScreen : MonoBehaviour
 
         Image portrait = UIKit.NewSprite("Portrait", rt, CharacterCatalog.Portrait(info),
                                          available ? Color.white : LockedPortraitColor);
-        UIKit.Place(portrait.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -CardPortraitTop), CardPortraitSize);
+        UIKit.Place(portrait.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, -CardPortraitTop), CardPortraitSize);
 
         Text name = UIKit.NewText(rt, available ? info.name : info.name + "\n(locked)", CardNameFontSize, TextAnchor.UpperCenter,
                                   available ? Color.white : UIKit.Muted, FontStyle.Bold);
-        UIKit.Place(name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, CardNameBottom), CardNameSize);
+        UIKit.Place(name.rectTransform, UIKit.BottomCenter, UIKit.BottomCenter, new Vector2(0, CardNameBottom), CardNameSize);
 
         Image badge = UIKit.NewImage("In crew", rt, UIKit.Green);
         badge.raycastTarget = false;
-        UIKit.Place(badge.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0, -BadgeTop), BadgeSize);
+        UIKit.Place(badge.rectTransform, UIKit.TopCenter, UIKit.Middle, new Vector2(0, -BadgeTop), BadgeSize);
         UIKit.NewText(badge.rectTransform, "IN CREW", BadgeFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
         inCrewBadges[info.role] = badge.gameObject;
 
@@ -226,11 +256,11 @@ public class TeamSelectScreen : MonoBehaviour
 
         Image panel = UIKit.NewImage("Panel", shade.rectTransform, UIKit.Panel);
         RectTransform prt = panel.rectTransform;
-        UIKit.Place(prt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, InfoSize);
+        UIKit.Place(prt, UIKit.Middle, UIKit.Middle, Vector2.zero, InfoSize);
         panel.gameObject.AddComponent<Button>().transition = Selectable.Transition.None; // taps on the panel don't close it
 
         popupPortrait = UIKit.NewSprite("Portrait", prt, null, Color.white);
-        UIKit.Place(popupPortrait.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), InfoPortraitPos, InfoPortraitSize);
+        UIKit.Place(popupPortrait.rectTransform, UIKit.MiddleLeft, UIKit.MiddleLeft, InfoPortraitPos, InfoPortraitSize);
 
         popupName = UIKit.NewText(prt, "", InfoNameFontSize, TextAnchor.UpperLeft, UIKit.Gold, FontStyle.Bold);
         UIKit.Place(popupName.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(InfoTextX, InfoNameY), new Vector2(InfoTextWidth, InfoNameHeight));
@@ -244,7 +274,7 @@ public class TeamSelectScreen : MonoBehaviour
         popupAbilities = UIKit.NewText(prt, "", InfoSkillsFontSize, TextAnchor.UpperLeft, Color.white);
         UIKit.Place(popupAbilities.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(InfoTextX, InfoAbilitiesY), new Vector2(InfoTextWidth, InfoAbilitiesHeight));
         popupAbilities.resizeTextForBestFit = true;   // longer skill lines shrink instead of spilling out
-        popupAbilities.resizeTextMinSize = InfoSkillsFontSize / 2;
+        popupAbilities.resizeTextMinSize = InfoSkillsFontSize / MaxTextShrink;
         popupAbilities.resizeTextMaxSize = InfoSkillsFontSize;
 
         popupNote = UIKit.NewText(prt, "", InfoNoteFontSize, TextAnchor.MiddleLeft, InfoNoteColor);

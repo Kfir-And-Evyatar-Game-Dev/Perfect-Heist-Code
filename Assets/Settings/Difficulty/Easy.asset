@@ -13,8 +13,9 @@ MonoBehaviour:
   m_Name: Easy
   m_EditorClassIdentifier: 
   cameraRadius: 3
-  secondsToCapture: 15
-  guardChaseSpeed: 3
+  secondsToCapture: 30
+  guardChaseSpeed: 2.5
+  guardReactionSeconds: 2
   runTimeLimit: 0
   cameraDisableSeconds: 8
   lockSecondsBurglar: 3

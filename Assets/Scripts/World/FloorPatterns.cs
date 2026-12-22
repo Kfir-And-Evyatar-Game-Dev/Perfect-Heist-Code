@@ -33,6 +33,9 @@ public static class FloorPatterns
     // Granite.
     const float SpeckleRange = 0.07f, DarkSpeckChance = 0.035f, LightSpeckChance = 0.03f;
     const float DarkSpeck = 0.6f, LightSpeck = 1f, GraniteBase = 0.86f;
+    const int VariantSeed = 7919, PatternSeed = 104729;   // primes, so every (pattern, variant) gets its own seed
+    const float MaxPhase = 10f;                           // random start of the vein and grain waves
+    const float PlankGrainShift = 3f;                     // each plank's grain is shifted, so planks don't line up
 
     /// <summary>
     /// One tile picture, <paramref name="size"/> pixels square. <paramref name="grout"/> is the
@@ -40,7 +43,7 @@ public static class FloorPatterns
     /// </summary>
     public static Texture2D Make(FloorPattern pattern, int size, int grout, Color groutShade, int variant)
     {
-        var random = new System.Random(variant * 7919 + (int)pattern * 104729);
+        var random = new System.Random(variant * VariantSeed + (int)pattern * PatternSeed);
         var pixels = new Color[size * size];
         float[] plank = new float[Planks];
         int[] joint = new int[Planks];
@@ -49,7 +52,7 @@ public static class FloorPatterns
             plank[i] = Mathf.Lerp(PlankMin, PlankMax, (float)random.NextDouble());
             joint[i] = random.Next(size);
         }
-        float phase = (float)random.NextDouble() * 10f;
+        float phase = (float)random.NextDouble() * MaxPhase;
 
         for (int y = 0; y < size; y++)
         {
@@ -59,7 +62,7 @@ public static class FloorPatterns
                 switch (pattern)
                 {
                     case FloorPattern.Marble:
-                        bool dark = (x < size / 2) != (y < size / 2);
+                        bool dark = (x < size * Numbers.Half) != (y < size * Numbers.Half);   // a 2x2 checker
                         v = Base - (dark ? CheckerShade : 0f);
                         float vein = Mathf.Abs(Mathf.Sin(x * VeinFrequencyX + Mathf.Sin(y * VeinFrequencyY + phase) * VeinWobble));
                         if (vein < VeinWidth) v -= VeinShade * (1f - vein / VeinWidth);
@@ -68,13 +71,13 @@ public static class FloorPatterns
                     case FloorPattern.Parquet:
                         int plankHeight = size / Planks;
                         int p = Mathf.Min(Planks - 1, y / plankHeight);
-                        v = plank[p] + GrainShade * Mathf.Sin(x * GrainFrequency + p * 3f + phase);
+                        v = plank[p] + GrainShade * Mathf.Sin(x * GrainFrequency + p * PlankGrainShift + phase);
                         if (y % plankHeight == 0 || x == joint[p]) v = JointShade;
                         break;
 
                     case FloorPattern.Granite:
                         double r = random.NextDouble();
-                        v = GraniteBase + ((float)random.NextDouble() * 2f - 1f) * SpeckleRange;
+                        v = GraniteBase + Numbers.Signed((float)random.NextDouble()) * SpeckleRange;
                         if (r < DarkSpeckChance) v = DarkSpeck;
                         else if (r > 1.0 - LightSpeckChance) v = LightSpeck;
                         break;
@@ -101,8 +104,8 @@ public static class FloorPatterns
     {
         switch (pattern)
         {
-            case FloorPattern.Marble: return Base - CheckerShade / 2f;
-            case FloorPattern.Parquet: return (PlankMin + PlankMax) / 2f;
+            case FloorPattern.Marble: return Base - CheckerShade * Numbers.Half;
+            case FloorPattern.Parquet: return (PlankMin + PlankMax) * Numbers.Half;
             case FloorPattern.Granite: return GraniteBase;
             default: return 1f;
         }

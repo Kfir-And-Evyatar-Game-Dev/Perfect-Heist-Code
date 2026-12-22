@@ -13,8 +13,10 @@ MonoBehaviour:
   m_Name: Hard
   m_EditorClassIdentifier: 
   cameraRadius: 4.5
-  secondsToCapture: 5
-  guardChaseSpeed: 3
+  secondsToCapture: 20
+  guardChaseSpeed: 2.5
+  guardReactionSeconds: 1
+  chasingGuards: 2
   runTimeLimit: 55
   cameraDisableSeconds: 5
   lockSecondsBurglar: 5

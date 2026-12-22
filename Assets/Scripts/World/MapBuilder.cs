@@ -101,7 +101,7 @@ public class MapBuilder : MonoBehaviour
 
     /// <summary>World position of a (possibly fractional) document position.</summary>
     public Vector3 DocToWorld(Vector2 doc) =>
-        floorTilemap.transform.TransformPoint(new Vector3(doc.x + 0.5f, Height - 1 - doc.y + 0.5f, 0f));
+        floorTilemap.transform.TransformPoint(new Vector3(doc.x + Numbers.Half, Height - 1 - doc.y + Numbers.Half, 0f));
 
     /// <summary>The document cell under a world position (for taps on the map).</summary>
     public Vector2Int WorldToDoc(Vector3 world)
@@ -113,7 +113,7 @@ public class MapBuilder : MonoBehaviour
     public Vector2 WorldToDocPosition(Vector3 world)
     {
         Vector3 local = floorTilemap.transform.InverseTransformPoint(world);
-        return new Vector2(local.x - 0.5f, Height - 0.5f - local.y);
+        return new Vector2(local.x - Numbers.Half, Height - Numbers.Half - local.y);
     }
 
     /// <summary>Applies a room tint to one floor tile after building the map.</summary>
@@ -170,6 +170,13 @@ public class MapBuilder : MonoBehaviour
     public bool HasLineOfSight(Vector2 a, Vector2 b, List<Vector2Int> extraWalls)
     {
         if (extraWalls == null || extraWalls.Count == 0) return HasLineOfSight(a, b);
+        return GridMath.HasLineOfSight(RowsWithWalls(extraWalls), a, b, thinWalls, wallThickness);
+    }
+
+    /// <summary>The map rows with these cells (closed doors) turned into walls.</summary>
+    string[] RowsWithWalls(List<Vector2Int> extraWalls)
+    {
+        if (extraWalls == null || extraWalls.Count == 0) return Rows;
         string[] rows = (string[])Rows.Clone();
         foreach (Vector2Int c in extraWalls)
         {
@@ -178,17 +185,29 @@ public class MapBuilder : MonoBehaviour
             row[c.x] = '#';
             rows[c.y] = new string(row);
         }
-        return GridMath.HasLineOfSight(rows, a, b, thinWalls, wallThickness);
+        return rows;
     }
 
     /// <summary>How far a ray from <paramref name="origin"/> travels before hitting a wall (at most maxDistance).</summary>
-    public float RayDistance(Vector2 origin, Vector2 direction, float maxDistance)
+    public float RayDistance(Vector2 origin, Vector2 direction, float maxDistance) =>
+        RayDistance(Rows, origin, direction, maxDistance);
+
+    /// <summary>
+    /// Like RayDistance, with these cells (closed doors) drawn as walls too, so a drawn view
+    /// stops at a shut door exactly where the detection code stops.
+    /// </summary>
+    public float RayDistance(Vector2 origin, Vector2 direction, float maxDistance, List<Vector2Int> extraWalls) =>
+        RayDistance(RowsWithWalls(extraWalls), origin, direction, maxDistance);
+
+    float RayDistance(string[] rows, Vector2 origin, Vector2 direction, float maxDistance)
     {
-        const float step = 0.04f;
-        for (float d = step; d < maxDistance; d += step)
-            if (IsWallAt(origin + direction * d)) return d - step;
+        for (float d = RayStep; d < maxDistance; d += RayStep)
+            if (GridMath.IsWallAt(rows, origin + direction * d, thinWalls, wallThickness)) return d - RayStep;
         return maxDistance;
     }
+
+    /// <summary>A sight ray is tested every this many cells.</summary>
+    const float RayStep = 0.04f;
 
     /// <summary>
     /// The floor tile to place. In Play it's a white square with a darker frame, so the
@@ -210,7 +229,7 @@ public class MapBuilder : MonoBehaviour
         if (!Application.isPlaying || (groutWidth <= 0f && floorPattern == FloorPattern.Plain)) return floorTile;
         if (floorTiles == null)
         {
-            int border = groutWidth <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(groutWidth * TilePixels / 2f));
+            int border = groutWidth <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(groutWidth * TilePixels * Numbers.Half));
             Color tint = floorTile is Tile plain ? plain.color : Color.white;
             floorTiles = MakeTiles(border, tint);
         }
@@ -234,7 +253,7 @@ public class MapBuilder : MonoBehaviour
         {
             Texture2D texture = FloorPatterns.Make(floorPattern, TilePixels, border, groutShade, i);
             tiles[i] = ScriptableObject.CreateInstance<Tile>();
-            tiles[i].sprite = Sprite.Create(texture, new Rect(0, 0, TilePixels, TilePixels), new Vector2(0.5f, 0.5f), TilePixels);
+            tiles[i].sprite = Sprite.Create(texture, new Rect(0, 0, TilePixels, TilePixels), Numbers.Middle, TilePixels);
             tiles[i].color = tint;
         }
         return tiles;
@@ -260,7 +279,10 @@ public class MapBuilder : MonoBehaviour
         }
     }
 
-    static float Brightness(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+    // How bright a colour looks to the eye (the standard Rec. 601 luma weights).
+    const float LumaRed = 0.299f, LumaGreen = 0.587f, LumaBlue = 0.114f;
+
+    static float Brightness(Color c) => LumaRed * c.r + LumaGreen * c.g + LumaBlue * c.b;
 
     [ContextMenu("Build Map")]
     public void BuildMap()
@@ -299,7 +321,7 @@ public class MapBuilder : MonoBehaviour
 #if UNITY_EDITOR
             if (!Application.isPlaying) Undo.RecordObject(cam, "Center Camera");
 #endif
-            cam.position = new Vector3(Width / 2f, Height / 2f, cam.position.z);
+            cam.position = new Vector3(Width * Numbers.Half, Height * Numbers.Half, cam.position.z);
         }
 
 #if UNITY_EDITOR
@@ -349,9 +371,9 @@ public class MapBuilder : MonoBehaviour
                 Vector3 here = DocToWorld(new Vector2(x, y));
                 AddBar(root, here, new Vector2(t, t));
                 if (IsWallCell(x + 1, y))   // joined to the right
-                    AddBar(root, DocToWorld(new Vector2(x + 0.5f, y)), new Vector2(1f + t, t));
+                    AddBar(root, DocToWorld(new Vector2(x + Numbers.Half, y)), new Vector2(1f + t, t));
                 if (IsWallCell(x, y + 1))   // joined downward (document y grows down)
-                    AddBar(root, DocToWorld(new Vector2(x, y + 0.5f)), new Vector2(t, 1f + t));
+                    AddBar(root, DocToWorld(new Vector2(x, y + Numbers.Half)), new Vector2(t, 1f + t));
             }
         }
     }

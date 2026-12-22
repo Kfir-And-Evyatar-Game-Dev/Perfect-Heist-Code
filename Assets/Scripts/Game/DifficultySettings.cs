@@ -28,7 +28,12 @@ public class DifficultySettings : ScriptableObject
     [SerializeField, Min(0f)] float secondsToCapture = 15f;
 
     [Tooltip("Guards' running speed after an alarm, in cells per second (walking is 2).")]
-    [SerializeField, Min(0.1f)] float guardChaseSpeed = 3f;
+    [SerializeField, Min(0.1f)] float guardChaseSpeed = 2.5f;
+
+    [Tooltip("Seconds every chasing guard stands frozen when the alarm goes off, before he starts running.")]
+    [SerializeField, Min(0f)] float guardReactionSeconds = 1.5f;
+    [Tooltip("How many guards run after the crew when the alarm goes off: the ones nearest to where someone was seen. 0 = all of them. The others keep their patrol.")]
+    [SerializeField, Min(0)] int chasingGuards = 0;
 
     [Tooltip("Seconds from Run until the whole crew must be in the van. 0 = no limit.")]
     [SerializeField, Min(0f)] float runTimeLimit;
@@ -90,6 +95,8 @@ public class DifficultySettings : ScriptableObject
     public float DistractSeconds { get => distractSeconds; set => distractSeconds = value; }
     public float SecondsToCapture { get => secondsToCapture; set => secondsToCapture = value; }
     public float GuardChaseSpeed { get => guardChaseSpeed; set => guardChaseSpeed = value; }
+    public float GuardReactionSeconds { get => guardReactionSeconds; set => guardReactionSeconds = value; }
+    public int ChasingGuards { get => chasingGuards; set => chasingGuards = value; }
     public float RunTimeLimit { get => runTimeLimit; set => runTimeLimit = value; }
     public float CameraDisableSeconds { get => cameraDisableSeconds; set => cameraDisableSeconds = value; }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public enum RunState { Planning, Running, Ended }
@@ -54,6 +55,7 @@ public class RunClock : MonoBehaviour
     readonly HashSet<Character> hadDiamond = new HashSet<Character>();
     readonly HashSet<Character> boarded = new HashSet<Character>();
     readonly HashSet<Door> openDoors = new HashSet<Door>();
+    readonly List<Guard> chasers = new List<Guard>();   // the guards running after the crew in this alarm
     bool safeWasOpen;
 
     /// <summary>True once someone was seen in this run (the getaway can still succeed, noisily).</summary>
@@ -208,7 +210,10 @@ public class RunClock : MonoBehaviour
     /// <summary>
     /// Called by guards and cameras when a character is seen. In the tutorial this ends
     /// the run at once. In the other levels the first sighting sets off the alarm: every
-    /// guard runs to that spot, and the crew has SecondsToCapture seconds to get away.
+    /// chasing guard (all of them, or the ChasingGuards nearest to the spot) freezes for
+    /// GuardReactionSeconds and then runs to that spot, and the crew has SecondsToCapture
+    /// seconds to get away. Every later sighting sends the chasing guards to the new spot:
+    /// they follow the last place someone was seen, they don't cut the crew off.
     /// </summary>
     public void ReportDetected(Character c, string seenBy)
     {
@@ -221,15 +226,42 @@ public class RunClock : MonoBehaviour
             End(false, seen);
             return;
         }
-        if (AlarmRaised) return;
+        var seenAt = new Vector2Int(Mathf.RoundToInt(c.DocPos.x), Mathf.RoundToInt(c.DocPos.y));
+        if (AlarmRaised)
+        {
+            foreach (Guard g in chasers) g.ChaseTo(RunTime, seenAt);
+            return;
+        }
 
         AlarmRaised = true;
         alarmStart = RunTime;
         alarmCause = seen;
-        var seenAt = new Vector2Int(Mathf.RoundToInt(c.DocPos.x), Mathf.RoundToInt(c.DocPos.y));
-        foreach (Guard g in guards) g.RaiseAlarm(RunTime, seenAt, difficulty.GuardChaseSpeed);
+        SendCrewToVan(); // first: it decides which doors are really open, and the guards run around the shut ones
+        chasers.Clear();
+        chasers.AddRange(guards.OrderBy(g => Vector2.Distance(g.DocPos, seenAt)));
+        if (difficulty.ChasingGuards > 0 && chasers.Count > difficulty.ChasingGuards)
+            chasers.RemoveRange(difficulty.ChasingGuards, chasers.Count - difficulty.ChasingGuards);
+        foreach (Guard g in chasers)
+            g.RaiseAlarm(RunTime, seenAt, difficulty.GuardChaseSpeed, difficulty.GuardReactionSeconds);
         Debug.Log("ALARM: " + seen);
         OnAlarm?.Invoke(c, seenBy);
+    }
+
+    /// <summary>
+    /// The alarm: everyone drops the plan and runs for the van. What was not finished by now
+    /// never happens, so the doors, cameras and safe keep only the effects of finished commands.
+    /// </summary>
+    void SendCrewToVan()
+    {
+        if (world == null || world.Map == null || vans.Count == 0) return;
+        world.ClearEffects();
+        foreach (Character c in characters)
+            foreach (Command cmd in c.Plan)
+                if (cmd.Prepared && cmd.Problem == null && cmd.EndTime <= RunTime) cmd.ApplyEffects(c);
+        world.ApplyPresses();
+
+        Vector2Int vanCell = world.Map.WorldToDoc(vans[0].transform.position);
+        foreach (Character c in characters) c.Flee(RunTime, vanCell);
     }
 
     void CheckFinished()
@@ -252,9 +284,10 @@ public class RunClock : MonoBehaviour
         // Otherwise wait until every plan is over (plus time to climb in and for the trigger to register).
 
         foreach (Character c in characters)
-            if (RunTime < c.PlanEndTime + c.BoardTime + boardingGrace) return;
+            if (RunTime < c.RunEndTime + c.BoardTime + boardingGrace) return;
 
-        if (!haveDiamond) End(false, "The plan ended without the diamond.");
+        if (!haveDiamond && AlarmRaised) End(false, $"{alarmCause} The crew ran for the van without the diamond.");
+        else if (!haveDiamond) End(false, "The plan ended without the diamond.");
         else End(false, "The plan ended before everyone got into the getaway van.");
     }
 

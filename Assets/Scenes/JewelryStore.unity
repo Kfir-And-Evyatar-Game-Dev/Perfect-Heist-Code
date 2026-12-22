@@ -736,7 +736,7 @@ MonoBehaviour:
   securityOffForTesting: 0
   guardRoutes:
   - guardNumber: 1
-    patrolEnd: {x: 15, y: 6}
+    patrolEnd: {x: 14, y: 6}
     period: 15
   - guardNumber: 2
     patrolEnd: {x: 4, y: 9}

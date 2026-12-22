@@ -13,7 +13,7 @@ public static class OpeningMath
     {
         if (elapsed < 0f || elapsed > duration) return 0f;
         if (fade <= 0f) return 1f;
-        float f = Mathf.Min(fade, duration / 2f);
+        float f = Mathf.Min(fade, duration * Numbers.Half);
         return Mathf.Clamp01(Mathf.Min(elapsed / f, (duration - elapsed) / f));
     }
 

@@ -80,7 +80,7 @@ public static class GridMath
         if (rows[cell.y][cell.x] != '#') return false;
         if (!thinWalls) return true;
 
-        float h = wallThickness / 2f;
+        float h = wallThickness * Numbers.Half;
         Vector2 local = p - cell; // -0.5..0.5 inside the cell
         bool inX = Mathf.Abs(local.x) <= h, inY = Mathf.Abs(local.y) <= h;
         if (inX && inY) return true;                                                     // centre post
@@ -113,7 +113,7 @@ public static class GridMath
         if (path == null || path.Count == 0) return Vector2.zero;
         if (path.Count == 1) return path[0];
         float d = Mathf.Clamp(distance, 0f, path.Count - 1);
-        int i = Mathf.Min((int)d, path.Count - 2);
+        int i = Mathf.Min((int)d, path.Count - 1 - 1);   // the start of the last segment
         return Vector2.Lerp(path[i], path[i + 1], d - i);
     }
 }

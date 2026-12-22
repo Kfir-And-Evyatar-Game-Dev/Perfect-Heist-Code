@@ -23,6 +23,7 @@ internal sealed class SafeCodePanel
     const float BottomButtonsY = 40f, BottomButtonsX = 200f;
     const int TitleFont = 46, ClueFont = 30, CodeFont = 64, KeyFont = 40, ButtonFont = 34;
     const int CodeLength = 4;
+    const int KeypadColumns = 3;
     static readonly Color FoundColor = Color.white;
     static readonly Color HiddenColor = new Color(0.62f, 0.65f, 0.72f);
     static readonly Color CodeBack = new Color(0.05f, 0.05f, 0.07f);
@@ -41,18 +42,18 @@ internal sealed class SafeCodePanel
         root = shade.gameObject;
 
         Image box = UIKit.NewImage("Box", shade.rectTransform, UIKit.Panel);
-        UIKit.Place(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, BoxSize);
+        UIKit.Place(box.rectTransform, UIKit.Middle, UIKit.Middle, Vector2.zero, BoxSize);
         RectTransform b = box.rectTransform;
 
         title = UIKit.NewText(b, "", TitleFont, TextAnchor.UpperCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), TitlePos, TitleSize);
+        UIKit.Place(title.rectTransform, UIKit.TopCenter, UIKit.TopCenter, TitlePos, TitleSize);
 
         clues = UIKit.NewText(b, "", ClueFont, TextAnchor.UpperLeft, Color.white);
         clues.supportRichText = true;
-        UIKit.Place(clues.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), CluesPos, CluesSize);
+        UIKit.Place(clues.rectTransform, UIKit.TopCenter, UIKit.TopCenter, CluesPos, CluesSize);
 
         Image codeBack = UIKit.NewImage("Code", b, CodeBack);
-        UIKit.Place(codeBack.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), CodePos, CodeSize);
+        UIKit.Place(codeBack.rectTransform, UIKit.TopCenter, UIKit.TopCenter, CodePos, CodeSize);
         code = UIKit.NewText(codeBack.rectTransform, "", CodeFont, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
         UIKit.Stretch(code.rectTransform);
 
@@ -61,16 +62,16 @@ internal sealed class SafeCodePanel
         for (int i = 0; i < keys.Length; i++)
         {
             string k = keys[i];
-            int row = i / 3, col = i % 3;
+            int row = i / KeypadColumns, col = i % KeypadColumns;
             Button key = UIKit.NewButton(b, k, () => Press(k), null, KeyFont);
             var pos = new Vector2(KeypadPos.x + (col - 1) * (KeySize.x + KeyGap), KeypadPos.y - row * (KeySize.y + KeyGap));
-            UIKit.Place((RectTransform)key.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), pos, KeySize);
+            UIKit.Place((RectTransform)key.transform, UIKit.TopCenter, UIKit.TopCenter, pos, KeySize);
         }
 
         Button cancel = UIKit.NewButton(b, "Cancel", Close, null, ButtonFont);
-        UIKit.Place((RectTransform)cancel.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(BottomButtonsX - CancelSize.x / 2f, BottomButtonsY), CancelSize);
+        UIKit.Place((RectTransform)cancel.transform, Vector2.zero, Vector2.zero, new Vector2(BottomButtonsX - CancelSize.x * Numbers.Half, BottomButtonsY), CancelSize);
         Button done = UIKit.NewButton(b, "DONE", Done, UIKit.Green, ButtonFont);
-        UIKit.Place((RectTransform)done.transform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-BottomButtonsX + DoneSize.x / 2f, BottomButtonsY), DoneSize);
+        UIKit.Place((RectTransform)done.transform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-BottomButtonsX + DoneSize.x * Numbers.Half, BottomButtonsY), DoneSize);
 
         root.SetActive(false);
     }

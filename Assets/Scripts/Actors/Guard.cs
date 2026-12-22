@@ -6,7 +6,8 @@ using UnityEngine;
 /// stopping at a storage cell on the way. At every change of direction it stops and
 /// turns around slowly, and its view cone turns with it.
 /// Sees characters inside a cone in front of it, but not through walls.
-/// After an alarm it leaves its patrol and runs to where the crew member was seen.
+/// After an alarm it freezes for a moment, then leaves its patrol and runs to the last place
+/// where someone was seen. Every new sighting sends it to the new place (it follows, never cuts off).
 /// </summary>
 public class Guard : MonoBehaviour
 {
@@ -45,12 +46,15 @@ public class Guard : MonoBehaviour
     WalkAnimator walker;
     bool walking;
 
+    /// <summary>The level's doors: a running guard goes around the ones that are shut. Given by the LevelSpawner.</summary>
+    public HeistWorld World { get; set; }
+
     public Vector2Int PatrolStart => pointA;
     public Vector2Int PatrolEnd => pointB;
     public Vector2Int? StorageStop => route.visitStorage ? route.storageCell : null;
 
     [Tooltip("Colour of the guard's field of view.")]
-    [SerializeField] Color viewColor = new Color(0.2f, 0.45f, 1f, 0.3f);
+    [SerializeField] Color viewColor = new Color(0.1f, 0.4f, 1f, 0.42f);
 
     /// <summary>One piece of the patrol: walk a leg, stand still, or turn on the spot.</summary>
     struct Segment
@@ -63,9 +67,13 @@ public class Guard : MonoBehaviour
 
     readonly List<Segment> schedule = new List<Segment>();
 
-    // Alarm: from alarmStart the guard runs along chasePath at chaseSpeed (alarmStart -1 = no alarm).
+    // Alarm: the guard froze at frozenAt (alarmStart -1 = no alarm). From chaseStart he runs at
+    // chaseSpeed from chaseFrom onto chasePath, which ends at the last place where someone was seen.
     float alarmStart = -1f;
+    float chaseStart;
     float chaseSpeed;
+    Vector2 frozenAt;
+    Vector2 chaseFrom;
     List<Vector2Int> chasePath;
 
     public bool Alarmed => alarmStart >= 0f;
@@ -150,17 +158,39 @@ public class Guard : MonoBehaviour
     }
 
     /// <summary>
-    /// Called by the RunClock when the alarm goes off at time t: the guard runs the
-    /// shortest way (around walls) from where he is now to the cell where someone was seen.
+    /// Called by the RunClock when the alarm goes off at time t: the guard stops where he is
+    /// for <paramref name="reactionSeconds"/>, then runs the shortest way (around walls) to the
+    /// cell where someone was seen, around the doors that are shut.
     /// </summary>
-    public void RaiseAlarm(float t, Vector2Int seenAt, float speed)
+    public void RaiseAlarm(float t, Vector2Int seenAt, float speed, float reactionSeconds)
     {
         ShowAt(t);
-        var from = new Vector2Int(Mathf.RoundToInt(DocPos.x), Mathf.RoundToInt(DocPos.y));
-        chasePath = map.FindPath(from, seenAt);
-        if (chasePath == null) return; // no way there: keeps patrolling
-        chaseSpeed = speed;
+        frozenAt = DocPos;
         alarmStart = t;
+        chaseSpeed = speed;
+        StartChase(t + reactionSeconds, frozenAt, seenAt);
+    }
+
+    /// <summary>
+    /// Someone was seen again at <paramref name="seenAt"/> during the alarm: the guard heads there
+    /// from where he is now. He still waits out his first moment of surprise.
+    /// </summary>
+    public void ChaseTo(float t, Vector2Int seenAt)
+    {
+        if (ChaseTarget == null || ChaseTarget == seenAt) return;
+        ShowAt(t);
+        StartChase(Mathf.Max(t, chaseStart), DocPos, seenAt);
+    }
+
+    void StartChase(float start, Vector2 from, Vector2Int to)
+    {
+        var fromCell = new Vector2Int(Mathf.RoundToInt(from.x), Mathf.RoundToInt(from.y));
+        List<Vector2Int> path = map.FindPath(fromCell, to, (cell, steps) =>
+            World != null && World.BlocksGuard(cell, start + steps / chaseSpeed));
+        if (path == null) return; // no way there (shut doors): he stays where he is, or keeps going to the old place
+        chasePath = path;
+        chaseFrom = from;
+        chaseStart = start;
     }
 
     /// <summary>Back to the plain patrol, for a new attempt.</summary>
@@ -169,6 +199,9 @@ public class Guard : MonoBehaviour
         alarmStart = -1f;
         chasePath = null;
     }
+
+    /// <summary>The place the guard is running to during an alarm (null without an alarm).</summary>
+    public Vector2Int? ChaseTarget => Alarmed && chasePath != null ? chasePath[chasePath.Count - 1] : null;
 
     public void Init(MapBuilder map, Vector2Int start, GuardRoute route)
     {
@@ -190,6 +223,7 @@ public class Guard : MonoBehaviour
         {
             VisionCone cone = VisionCone.Create(name + " view", map, () => DocPos, () => Facing,
                                                 viewDistance, viewAngle, viewColor, sr.sharedMaterial, VisionCone.SortingOrder);
+            cone.ClosedDoors = () => World?.ClosedDoorsNow();
             cone.transform.SetParent(transform.parent, true);
         }
     }
@@ -318,21 +352,44 @@ public class Guard : MonoBehaviour
         isWalking = s.walk;
     }
 
-    /// <summary>Running to the alarm. The path starts at the cell nearest to where the patrol was.</summary>
+    /// <summary>
+    /// The alarm: frozen on the spot until chaseStart, then running from chaseFrom to the first
+    /// cell of the path (he may have been between cells) and along it.
+    /// </summary>
     void ChaseAt(float t)
     {
-        float distance = (t - alarmStart) * chaseSpeed;
-        DocPos = GridMath.PointOnPath(chasePath, distance);
-        Vector2 ahead = GridMath.PointOnPath(chasePath, distance + ChaseLookAhead) - DocPos;
+        if (chasePath == null || t < chaseStart)
+        {
+            DocPos = chasePath == null ? frozenAt : chaseFrom;
+            return;
+        }
+        float distance = (t - chaseStart) * chaseSpeed;
+        DocPos = PointOnChase(distance);
+        Vector2 ahead = PointOnChase(distance + ChaseLookAhead) - DocPos;
         if (ahead.sqrMagnitude > NoDirection) Facing = ahead.normalized;
-        walking = distance < chasePath.Count - 1;
+        walking = distance < Vector2.Distance(chaseFrom, chasePath[0]) + chasePath.Count - 1;
+    }
+
+    /// <summary>Where the guard is at run time t: on his patrol, or frozen or running after the alarm.</summary>
+    public Vector2 RunPositionAt(float t)
+    {
+        if (!Alarmed || t < alarmStart) return PositionAt(t);
+        if (chasePath == null || t < chaseStart) return chasePath == null ? frozenAt : chaseFrom;
+        return PointOnChase((t - chaseStart) * chaseSpeed);
+    }
+
+    Vector2 PointOnChase(float distance)
+    {
+        float toPath = Vector2.Distance(chaseFrom, chasePath[0]);
+        if (distance < toPath) return Vector2.Lerp(chaseFrom, chasePath[0], distance / toPath);
+        return GridMath.PointOnPath(chasePath, distance - toPath);
     }
 
     public bool CanSee(Vector2 target)
     {
         Vector2 toTarget = target - DocPos;
         if (toTarget.magnitude > viewDistance) return false;
-        if (toTarget.sqrMagnitude > NoDirection && Vector2.Angle(Facing, toTarget) > viewAngle / 2f) return false;
+        if (toTarget.sqrMagnitude > NoDirection && Vector2.Angle(Facing, toTarget) > viewAngle * Numbers.Half) return false;
         return map.HasLineOfSight(DocPos, target);
     }
 
@@ -341,8 +398,8 @@ public class Guard : MonoBehaviour
         // Draws the view cone in the Scene view.
         Gizmos.color = GizmoColor;
         Vector3 forward = new Vector3(Facing.x, -Facing.y, 0f);
-        Vector3 left = Quaternion.Euler(0, 0, viewAngle / 2f) * forward * viewDistance;
-        Vector3 right = Quaternion.Euler(0, 0, -viewAngle / 2f) * forward * viewDistance;
+        Vector3 left = Quaternion.Euler(0, 0, viewAngle * Numbers.Half) * forward * viewDistance;
+        Vector3 right = Quaternion.Euler(0, 0, -viewAngle * Numbers.Half) * forward * viewDistance;
         Vector3 p = transform.position;
         Gizmos.DrawLine(p, p + left);
         Gizmos.DrawLine(p, p + right);

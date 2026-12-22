@@ -61,7 +61,7 @@ public class CameraPanZoom : MonoBehaviour
             float before = Vector2.Distance(previous, other);
             float after = Vector2.Distance(screenPos, other);
             if (before >= minPinchDistance && after >= minPinchDistance)
-                ZoomAround((screenPos + other) / 2f, Zoom * after / before);
+                ZoomAround((screenPos + other) * Numbers.Half, Zoom * after / before);
         }
         else
         {
@@ -85,7 +85,7 @@ public class CameraPanZoom : MonoBehaviour
         Zoom = newZoom;
     }
 
-    float WorldUnitsPerPixel() => Screen.height > 0 ? 2f * cam.orthographicSize / Screen.height : 0f;
+    float WorldUnitsPerPixel() => Screen.height > 0 ? Numbers.Twice * cam.orthographicSize / Screen.height : 0f;
 
     Vector2 OtherPointer(int pointerId)
     {

@@ -60,7 +60,7 @@ public class WalkAnimator : MonoBehaviour
                 Sprite source = Resources.Load<Sprite>($"Walk/{set}_{Views[v]}_{Poses[p]}");
                 if (source == null) return null;
                 // Rewrap at map size; the imported sprite uses 100 pixels per unit.
-                result[v, p] = Sprite.Create(source.texture, source.rect, new Vector2(0.5f, 0.5f), pixelsPerCell);
+                result[v, p] = Sprite.Create(source.texture, source.rect, Numbers.Middle, pixelsPerCell);
             }
         }
         return result;

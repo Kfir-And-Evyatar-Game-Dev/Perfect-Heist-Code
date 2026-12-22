@@ -11,6 +11,14 @@ public static class UIKit
     const float MatchWidthAndHeight = 0.5f;
     const int DefaultButtonFontSize = 32;
 
+    // Anchor and pivot points, as fractions of the parent's width and height.
+    public static readonly Vector2 Middle = Numbers.Middle;
+    public static readonly Vector2 TopCenter = new Vector2(Numbers.Half, 1f);
+    public static readonly Vector2 BottomCenter = new Vector2(Numbers.Half, 0f);
+    public static readonly Vector2 MiddleLeft = new Vector2(0f, Numbers.Half);
+    public static readonly Vector2 MiddleRight = new Vector2(1f, Numbers.Half);
+    public const int RectCorners = 4, BottomLeftCorner = 0, TopLeftCorner = 1, TopRightCorner = 2;   // order of GetWorldCorners
+
     public static readonly Color Background = new Color(0.06f, 0.07f, 0.10f);
     public static readonly Color Panel = new Color(0.10f, 0.11f, 0.15f, 0.96f);
     public static readonly Color Card = new Color(0.15f, 0.17f, 0.23f);
@@ -116,17 +124,17 @@ public static class UIKit
     /// <summary>Screen-space rectangle of a UI element (any screen-space-overlay canvas).</summary>
     public static Rect ScreenRect(RectTransform rt)
     {
-        var corners = new Vector3[4];
+        var corners = new Vector3[RectCorners];
         rt.GetWorldCorners(corners);
-        return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        return Rect.MinMaxRect(corners[BottomLeftCorner].x, corners[BottomLeftCorner].y, corners[TopRightCorner].x, corners[TopRightCorner].y);
     }
 
     /// <summary>Screen-space rectangle around a point in the game world (for map objects).</summary>
     public static Rect ScreenRect(Vector3 worldCenter, Vector2 worldSize)
     {
         Camera cam = Camera.main;
-        Vector3 a = cam.WorldToScreenPoint(worldCenter - (Vector3)(worldSize / 2f));
-        Vector3 b = cam.WorldToScreenPoint(worldCenter + (Vector3)(worldSize / 2f));
+        Vector3 a = cam.WorldToScreenPoint(worldCenter - (Vector3)(worldSize * Numbers.Half));
+        Vector3 b = cam.WorldToScreenPoint(worldCenter + (Vector3)(worldSize * Numbers.Half));
         return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
     }
 }

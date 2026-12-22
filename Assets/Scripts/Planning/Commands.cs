@@ -74,6 +74,7 @@ public class MoveCommand : Command
     // A door must be open from the moment the character starts to enter its cell until it
     // has left it: half a step before and after the step that reaches its middle.
     const float HalfStep = 0.5f;
+    const int MinPathCells = 2;                 // a path needs a start and an end
 
     public readonly Vector2Int Target;
     List<Vector2Int> path;
@@ -137,7 +138,7 @@ public class MoveCommand : Command
 
     public override Vector2 PositionAt(float localTime)
     {
-        if (path == null || path.Count < 2) return StartCell;
+        if (path == null || path.Count < MinPathCells) return StartCell;
         return GridMath.PointOnPath(path, localTime * speed);
     }
 }

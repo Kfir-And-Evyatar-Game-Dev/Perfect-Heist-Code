@@ -52,15 +52,19 @@ public class TutorialDirector : MonoBehaviour
     const float CameraHighlightMargin = 0.4f;
     const float CharacterHighlight = 0.95f;
     const float WaitTolerance = 0.01f;          // seconds, against rounding
+    const int HackerWaitSeconds = 3;            // the Sneak reaches the first room, then the camera goes off
+    const int SneakWaitSeconds = 6;             // until the guard turns his back
+    // Cells of the tutorial map that the guide points at.
+    static readonly Vector2Int RoomCell = new Vector2Int(3, 3);         // inside the first room
+    static readonly Vector2Int DoorCell = new Vector2Int(7, 2);         // the doorway into the diamond room
+    static readonly Vector2Int RightTopCell = new Vector2Int(9, 1);     // the guard's route, top end
+    static readonly Vector2Int RightBottomCell = new Vector2Int(9, 4);  // the guard's route, bottom end
 
     List<GuideStep> BuildSteps()
     {
         Vector2Int diamond = spawner.FindCell('$');
         Vector2Int van = spawner.FindCell('X');
-        Vector2Int room = new Vector2Int(3, 3);
-        Vector2Int door = new Vector2Int(7, 2);
-        Vector2Int rightTop = new Vector2Int(9, 1);
-        Vector2Int rightBottom = new Vector2Int(9, 4);
+        Vector2Int room = RoomCell, door = DoorCell, rightTop = RightTopCell, rightBottom = RightBottomCell;
         SecurityCamera cam = spawner.Cameras[0];
 
         return new List<GuideStep>
@@ -72,7 +76,7 @@ public class TutorialDirector : MonoBehaviour
                            () => World(spawner.Vans[0].transform.position, VanHighlight)),
             GuideStep.Show("This is a guard. He walks up and down the blue dotted line.\nIf he sees one of your crew, the heist fails!", GuardRoute),
             GuideStep.Show("This is a security camera. It sees everyone inside the red circle.",
-                           () => World(cam.transform.position, Vector2.one * (cam.Radius * 2f + CameraHighlightMargin))),
+                           () => World(cam.transform.position, Vector2.one * (cam.Radius * Numbers.Twice + CameraHighlightMargin))),
             GuideStep.Show("This is your crew: the Hacker and the Sneak.\nYou will give each of them a plan.", Crew),
 
             // --- The Hacker
@@ -81,16 +85,16 @@ public class TutorialDirector : MonoBehaviour
                            () => UIKit.ScreenRect(ui.TimelineRect)),
             GuideStep.Show("These are the Hacker's actions. 'Camera off' is the Hacker's\nspecial skill - only the Hacker has it.",
                            () => UIKit.ScreenRect(ui.ActionBarRect)),
-            GuideStep.Explain("Our plan: the Sneak needs about 3 seconds to reach the first room.\n" +
+            GuideStep.Explain($"Our plan: the Sneak needs about {HackerWaitSeconds} seconds to reach the first room.\n" +
                               "Then the Hacker switches the camera off, so the Sneak can pass.", "OK"),
             GuideStep.Tap("First the Hacker waits. Tap 'Wait +1s'.", () => Btn("wait1"), () => LastWait(H, 1)),
-            GuideStep.Tap("Tap 'Wait +1s' again. (2 seconds)", () => Btn("wait1"), () => LastWait(H, 2)),
-            GuideStep.Tap("And once more. (3 seconds)", () => Btn("wait1"), () => LastWait(H, 3)),
-            GuideStep.Show("Look! A 3-second wait is now on the Hacker's timeline.", () => ui.LastBlockScreenRect(H)),
+            GuideStep.Tap($"Tap 'Wait +1s' again. ({HackerWaitSeconds - 1} seconds)", () => Btn("wait1"), () => LastWait(H, HackerWaitSeconds - 1)),
+            GuideStep.Tap($"And once more. ({HackerWaitSeconds} seconds)", () => Btn("wait1"), () => LastWait(H, HackerWaitSeconds)),
+            GuideStep.Show($"Look! A {HackerWaitSeconds}-second wait is now on the Hacker's timeline.", () => ui.LastBlockScreenRect(H)),
             GuideStep.Tap("Now tap 'Camera off'.", () => Btn("camera"), () => ui.Mode == PlanMode.ChooseCamera),
             GuideStep.Tap("Tap the security camera to switch it off.",
                           () => World(cam.transform.position, Vector2.one), () => LastIs<DisableCameraCommand>(H)),
-            GuideStep.Show($"At second 3 the camera switches off, for {spawner.CameraOffSeconds:0} seconds.", () => ui.LastBlockScreenRect(H)),
+            GuideStep.Show($"At second {HackerWaitSeconds} the camera switches off, for {spawner.CameraOffSeconds:0} seconds.", () => ui.LastBlockScreenRect(H)),
             GuideStep.Tap("Now the Hacker escapes to the van. Tap 'Walk'.", () => Btn("walk"), () => ui.Mode == PlanMode.ChooseCell),
             GuideStep.Tap("Tap the glowing spot by the van.", () => Cell(van), () => LastMoveTo(H, van)),
             GuideStep.Tap("The Hacker's plan is ready! Tap 'Done'.", () => UIKit.ScreenRect(ui.DoneButtonRect), () => !ui.PanelOpen),
@@ -101,10 +105,10 @@ public class TutorialDirector : MonoBehaviour
             GuideStep.Tap("Tap the glowing spot.", () => Cell(room), () => LastMoveTo(S, room)),
             GuideStep.Show("Careful! The guard is walking toward the door. If the Sneak goes now,\n" +
                            "the guard will see him. We wait until the guard turns his back.", GuardRoute),
-            GuideStep.Tap("Tap 'Wait +5s'.", () => Btn("wait5"), () => LastWait(S, 5)),
-            GuideStep.Tap("Tap 'Wait +1s'. Now the Sneak waits 6 seconds.", () => Btn("wait1"), () => LastWait(S, 6)),
+            GuideStep.Tap("Tap 'Wait +5s'.", () => Btn("wait5"), () => LastWait(S, SneakWaitSeconds - 1)),
+            GuideStep.Tap($"Tap 'Wait +1s'. Now the Sneak waits {SneakWaitSeconds} seconds.", () => Btn("wait1"), () => LastWait(S, SneakWaitSeconds)),
             GuideStep.Show("Look at the timeline: the Hacker's row is still here.\n" +
-                           "Use it to line up your timing - the camera is off from second 3 to 11.",
+                           $"Use it to line up your timing - the camera is off from second {HackerWaitSeconds} to {HackerWaitSeconds + spawner.CameraOffSeconds:0}.",
                            () => UIKit.ScreenRect(ui.TimelineRect)),
             GuideStep.Tap("Tap 'Walk'.", () => Btn("walk"), () => ui.Mode == PlanMode.ChooseCell),
             GuideStep.Tap("Walk through the door to here. The camera is off\nand the guard's back is turned!",

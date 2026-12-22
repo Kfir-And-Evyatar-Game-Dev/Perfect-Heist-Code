@@ -37,7 +37,7 @@ public class GuideRunner : MonoBehaviour
 
     public static GuideRunner Run(HeistSession session, List<GuideStep> steps, Action onFinished = null)
     {
-        if (session != null && session.GuidesSkipped)
+        if (AreSkipped(session))
         {
             onFinished?.Invoke();
             return null;
@@ -53,10 +53,23 @@ public class GuideRunner : MonoBehaviour
         return runner;
     }
 
-    /// <summary>The "Skip tutorial" button: ends this guide and every later one in this session.</summary>
+    /// <summary>True when the player skipped the guides, now or earlier in this account.</summary>
+    public static bool AreSkipped(HeistSession session) =>
+        CloudProgress.GuidesSkipped || (session != null && session.GuidesSkipped);
+
+    public static void SetSkipped(HeistSession session, bool skipped)
+    {
+        if (session != null) session.GuidesSkipped = skipped;
+        CloudProgress.SetGuidesSkipped(skipped);
+    }
+
+    /// <summary>
+    /// The "Skip tutorial" button: ends this guide and every later one, also after signing in
+    /// again, until the player presses "Show guide" in the tutorial's crew screen.
+    /// </summary>
     public void Skip()
     {
-        if (session != null) session.GuidesSkipped = true;
+        SetSkipped(session, true);
         index = steps.Count;
         overlay.Hide();
         onFinished?.Invoke();

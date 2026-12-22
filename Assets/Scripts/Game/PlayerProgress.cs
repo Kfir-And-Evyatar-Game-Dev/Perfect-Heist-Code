@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Progress saved on the device (PlayerPrefs), so it survives closing the game.
-/// The only place that reads or writes the saved keys.
+/// Progress of the player: in the signed-in account (Unity Cloud Save) when there is one,
+/// otherwise on the device (PlayerPrefs). The only place that reads or writes the saved keys.
 /// </summary>
 public static class PlayerProgress
 {
@@ -15,12 +15,18 @@ public static class PlayerProgress
         set { if (CloudProgress.Ready) { if (value) CloudProgress.CompleteTutorial(); } else SetFlag(TutorialCompletedKey, value); }
     }
 
-    /// <summary>True once the opening story was watched (or skipped).</summary>
+    /// <summary>True once the opening story was watched (or skipped), for each account apart.</summary>
     public static bool OpeningSeen
     {
-        get => GetFlag(OpeningSeenKey);
-        set => SetFlag(OpeningSeenKey, value);
+        get => CloudProgress.Ready ? CloudProgress.OpeningSeen : GetFlag(OpeningSeenKey);
+        set { if (CloudProgress.Ready) { if (value) CloudProgress.SeeOpening(); } else SetFlag(OpeningSeenKey, value); }
     }
+
+    /// <summary>
+    /// In a build the player must sign in first (the menu shows the account screen), so the
+    /// opening story waits until then and plays once for each account.
+    /// </summary>
+    public static bool WaitingForSignIn => !CloudProgress.Ready && !Application.isEditor;
 
     static bool GetFlag(string key) => PlayerPrefs.GetInt(key, 0) == 1;
 

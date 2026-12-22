@@ -12,7 +12,7 @@ public class SecurityCamera : MonoBehaviour
 
     [Tooltip("Child sprite (a circle) that shows the viewing radius.")]
     [SerializeField] SpriteRenderer rangeRenderer;
-    [SerializeField] Color activeColor = new Color(1f, 0f, 0f, 0.25f);
+    [SerializeField] Color activeColor = new Color(1f, 0.08f, 0.05f, 0.42f);
     [SerializeField] Color disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.2f);
 
     public Vector2Int Cell { get; private set; }
@@ -40,6 +40,7 @@ public class SecurityCamera : MonoBehaviour
             Material mat = rangeRenderer.sharedMaterial;
             rangeRenderer.enabled = false;
             cone = VisionCone.Create("Camera view", map, () => Cell, null, radius, AllAround, activeColor, mat, VisionCone.SortingOrder);
+            cone.ClosedDoors = () => clock != null && clock.World != null ? clock.World.ClosedDoorsNow() : null;
             cone.transform.SetParent(transform.parent, true);
         }
 

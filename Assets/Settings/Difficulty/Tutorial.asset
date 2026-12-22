@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cameraRadius: 2
   secondsToCapture: 0
-  guardChaseSpeed: 3
+  guardChaseSpeed: 2.5
+  guardReactionSeconds: 0
   runTimeLimit: 0
   cameraDisableSeconds: 8
   lockSecondsBurglar: 3

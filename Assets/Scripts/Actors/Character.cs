@@ -76,6 +76,15 @@ public class Character : MonoBehaviour
     float shownTime;     // the run time the character was last placed at
     ActionFx actionFx;
 
+    // Running for the van after the alarm: from fleeStart along fleePath (fleeStart -1 = not fleeing).
+    float fleeStart = -1f;
+    Vector2 fleeFrom;
+    List<Vector2Int> fleePath;
+    float fleeLength;     // cells, from fleeFrom to the end of the path
+
+    /// <summary>True once the alarm made this character drop the plan and run for the van.</summary>
+    public bool Fleeing => fleeStart >= 0f;
+
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -100,10 +109,15 @@ public class Character : MonoBehaviour
         if (moving) facing = moved;
 
         // While doing something (a lock, a panel, a guard...), face what it is done to.
-        Command doing = CommandAt(shownTime);
+        bool panicking = Fleeing && shownTime >= fleeStart;
+        Command doing = panicking ? null : CommandAt(shownTime);
         Vector2? target = doing?.LookAt(shownTime);
         if (!moving && target is Vector2 at && (at - DocPos).sqrMagnitude > MinMove) facing = at - DocPos;
-        if (actionFx != null) actionFx.Show(doing, shownTime, DocPos, target, body == null || body.enabled);
+        if (actionFx != null)
+        {
+            actionFx.Show(doing, shownTime, DocPos, target, body == null || body.enabled);
+            actionFx.ShowPanic(panicking, shownTime - fleeStart, DocPos);
+        }
         walker.Show(facing, moving, Time.time);
     }
 
@@ -121,7 +135,7 @@ public class Character : MonoBehaviour
             body3D.transform.SetParent(transform, false);
             controller = body3D.AddComponent<CharacterController>();
             controller.radius = controllerRadius;
-            controller.height = 2f * controllerRadius;
+            controller.height = Numbers.Twice * controllerRadius;   // a sphere-tall capsule
             controller.skinWidth = controllerSkinWidth;
             controller.stepOffset = 0f;
             controller.minMoveDistance = 0f;
@@ -172,6 +186,49 @@ public class Character : MonoBehaviour
 
     public float PlanEndTime => Plan.Count == 0 ? 0f : Plan[Plan.Count - 1].EndTime;
 
+    /// <summary>When the character is done in this run: the end of the plan, or of the run to the van.</summary>
+    public float RunEndTime => Fleeing ? fleeStart + fleeLength / walkSpeed : PlanEndTime;
+
+    /// <summary>
+    /// The alarm went off at time t: drop whatever is being done and run the shortest way to
+    /// the van at <paramref name="vanCell"/>. The heist is loud now, so a shut door on the way
+    /// is kicked open without stopping; only a vent is still too narrow for all but the Sneak.
+    /// With no way out the character stays where it is.
+    /// </summary>
+    public void Flee(float t, Vector2Int vanCell)
+    {
+        if (Boarded || boardStart >= 0f || Fleeing) return;
+        fleeStart = t;
+        fleeFrom = DocPos;
+        var from = new Vector2Int(Mathf.RoundToInt(DocPos.x), Mathf.RoundToInt(DocPos.y));
+        fleePath = map.FindPath(from, vanCell, (cell, steps) => World != null && World.BlocksFleeing(cell, Role));
+        fleeLength = fleePath == null ? 0f : Vector2.Distance(fleeFrom, fleePath[0]) + fleePath.Count - 1;
+        if (fleePath == null || World == null) return;
+
+        // Break the shut doors on the way, at the moment the character reaches each one.
+        float toPath = Vector2.Distance(fleeFrom, fleePath[0]);
+        for (int i = 0; i < fleePath.Count; i++)
+        {
+            Door door = World.DoorAt(fleePath[i]);
+            if (door == null || !door.CanBeBroken) continue;
+            float reach = t + Mathf.Max(0f, toPath + i - HalfCell) / walkSpeed;
+            if (!door.IsOpenAt(reach)) door.BreakAt(reach);
+        }
+    }
+
+    const float HalfCell = 0.5f;             // a door is reached at the edge of its cell
+
+    /// <summary>Where the character is at run time t: on the plan, or on the way to the van.</summary>
+    public Vector2 RunPositionAt(float t)
+    {
+        if (!Fleeing || t < fleeStart) return PositionAt(t);
+        if (fleePath == null) return fleeFrom;
+        float distance = (t - fleeStart) * walkSpeed;
+        float toPath = Vector2.Distance(fleeFrom, fleePath[0]);
+        if (distance < toPath) return Vector2.Lerp(fleeFrom, fleePath[0], distance / toPath);
+        return GridMath.PointOnPath(fleePath, distance - toPath);
+    }
+
     /// <summary>Document position at a given run time.</summary>
     public Vector2 PositionAt(float t)
     {
@@ -197,7 +254,7 @@ public class Character : MonoBehaviour
         shownTime = t;
         if (Boarded) return true;
 
-        Vector2 plannedPosition = PositionAt(t);
+        Vector2 plannedPosition = RunPositionAt(t);
         Vector3 target = map.DocToWorld(plannedPosition);
         if (controller != null && boardStart < 0f)
         {
@@ -220,15 +277,15 @@ public class Character : MonoBehaviour
         }
         foreach (Command c in Plan)
         {
-            if (!c.Begun && t >= c.StartTime)
+            if (!c.Begun && !Fleeing && t >= c.StartTime)
             {
                 c.Begun = true;
                 c.Begin(this);
             }
         }
 
-        // Plan finished while touching the van: start climbing in.
-        if (boardStart < 0f && van != null && InExit && t >= PlanEndTime)
+        // Plan (or the run to the van) finished while touching the van: start climbing in.
+        if (boardStart < 0f && van != null && InExit && t >= RunEndTime)
             boardStart = t;
 
         if (controller != null && boardStart < 0f) return true;
@@ -242,6 +299,7 @@ public class Character : MonoBehaviour
             if (p >= 1f)
             {
                 Boarded = true;
+                if (actionFx != null) actionFx.ShowPanic(false, 0f, DocPos);
                 if (body != null) body.enabled = false;
                 col.enabled = false; // no more camera or exit collisions
                 return true;
@@ -266,6 +324,9 @@ public class Character : MonoBehaviour
         InExit = false;
         Boarded = false;
         boardStart = -1f;
+        fleeStart = -1f;
+        fleePath = null;
+        if (actionFx != null) actionFx.ShowPanic(false, 0f, DocPos);
         touchingDiamond = null;
         van = null;
         foreach (Command c in Plan) c.Begun = false;

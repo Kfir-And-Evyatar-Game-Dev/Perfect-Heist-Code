@@ -13,8 +13,10 @@ MonoBehaviour:
   m_Name: Medium
   m_EditorClassIdentifier: 
   cameraRadius: 4.5
-  secondsToCapture: 8
-  guardChaseSpeed: 3
+  secondsToCapture: 25
+  guardChaseSpeed: 2.5
+  guardReactionSeconds: 1.5
+  chasingGuards: 2
   runTimeLimit: 0
   cameraDisableSeconds: 6
   lockSecondsBurglar: 4

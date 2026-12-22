@@ -48,6 +48,7 @@ public class PlanningUI : MonoBehaviour
     const float ScrollbarHeight = 8f, ScrollbarGap = 3f;
     const float MarkStrip = 28f;               // the second marks under the timeline rows
     const float TimelinePad = 16f;             // room left and right of the timeline's ends
+    const float ScrollLead = 4f;               // pads of room kept ahead of the playhead when the timeline scrolls
     const float TimelineExtraSeconds = 10f;    // empty time shown after the longest plan
     const float ScrollWheelSpeed = 40f;
     static readonly Color ScrollbarBack = new Color(1, 1, 1, 0.06f), ScrollbarHandle = new Color(1, 1, 1, 0.35f);
@@ -69,6 +70,8 @@ public class PlanningUI : MonoBehaviour
     const float MinLabelWidth = 18f;           // narrower blocks show no text (their name is in the hint)
     const int MinLabelSize = 8;                // the label shrinks to fit its block down to this size
     const float OtherRowDim = 0.6f;            // blocks of the other characters are darker
+    const float CameraSpanPart = 0.4f;         // the "camera off" band is this part of a block's height
+    const float CameraSpanAlpha = 0.85f;       // and lets the blocks under it show a little
     const int TimelineSeconds = 40, MarkEverySeconds = 5, MarkFontSize = 20;
     static readonly Vector2 MarkSize = new Vector2(60f, 26f);
     const float MarkTop = 2f;
@@ -138,6 +141,8 @@ public class PlanningUI : MonoBehaviour
     ScrollRect timelineScroll;
     Button runButton, doneButton;
     readonly Dictionary<string, Button> actionButtons = new Dictionary<string, Button>();
+    // The buttons that wait for a tap on the map, by the mode they turn on, with their usual colour.
+    readonly Dictionary<PlanMode, (Button button, Color normal)> targetButtons = new Dictionary<PlanMode, (Button, Color)>();
     readonly List<GameObject> timelineItems = new List<GameObject>();
     string defaultStatus = "Tap a character on the map to plan their moves.";
 
@@ -185,7 +190,7 @@ public class PlanningUI : MonoBehaviour
     public void Select(Character c)
     {
         Selected = c;
-        Mode = PlanMode.None;
+        SetMode(PlanMode.None);
         panel.SetActive(true);
         panelName.text = c.DisplayName;
         panelPortrait.sprite = c.Body != null ? c.Body.sprite : null;
@@ -210,12 +215,24 @@ public class PlanningUI : MonoBehaviour
     {
         Mode = mode;
         mapPreview.SetMode(mode);
+        HighlightWaitingButton();
         if (mode == PlanMode.ChooseCell) SetStatus("Tap a cell on the map to walk there.");
         if (mode == PlanMode.ChooseCamera) SetStatus("Tap the camera you want to switch off.");
         if (mode == PlanMode.ChooseDoor) SetStatus("Tap a door or a security terminal next to " + Selected.DisplayName + ".");
         if (mode == PlanMode.ChooseLaser) SetStatus("Tap the laser (the Technician must stand next to it, e.g. at the laser panel).");
         if (mode == PlanMode.ChoosePanel) SetStatus("Tap a gate panel. Someone else must press the other panel within a second of this press.");
         if (mode == PlanMode.ChooseGuard) SetStatus("Tap the guard to distract (drag the timeline to see where he is).");
+    }
+
+    /// <summary>The pressed action button stays gold until its target on the map is chosen.</summary>
+    void HighlightWaitingButton()
+    {
+        foreach (var pair in targetButtons)
+        {
+            bool waiting = pair.Key == Mode;
+            pair.Value.button.image.color = waiting ? UIKit.Gold : pair.Value.normal;
+            pair.Value.button.GetComponentInChildren<Text>().color = waiting ? UIKit.Background : Color.white;
+        }
     }
 
     /// <summary>A tap on the map (from MapTapCatcher).</summary>
@@ -297,8 +314,9 @@ public class PlanningUI : MonoBehaviour
     {
         foreach (Button b in actionButtons.Values) Destroy(b.gameObject);
         actionButtons.Clear();
+        targetButtons.Clear();
 
-        AddAction("walk", "Walk", () => SetMode(PlanMode.ChooseCell), WalkButtonWidth);
+        AddTargetAction("walk", "Walk", PlanMode.ChooseCell, WalkButtonWidth);
         AddAction("wait1", $"Wait +{ShortWait:0}s", () => AddWait(ShortWait), WaitButtonWidth);
         AddAction("wait5", $"Wait +{LongWait:0}s", () => AddWait(LongWait), WaitButtonWidth);
         AddAction("pickup", "Pick up", () => AddCommand(new PickupCommand()), PickupButtonWidth);
@@ -309,17 +327,17 @@ public class PlanningUI : MonoBehaviour
         bool hasDoors = world.Terminals.Count > 0 ||
                         world.Doors.Exists(d => d.Kind == DoorKind.Lock || d.Kind == DoorKind.Service || d.Kind == DoorKind.Grate);
         string useLabel = c.Role == CharacterRole.Burglar ? "Pick lock" : "Open/Use";
-        if (hasDoors) AddAction("use", useLabel, () => SetMode(PlanMode.ChooseDoor), UseButtonWidth, UseButtonColor);
+        if (hasDoors) AddTargetAction("use", useLabel, PlanMode.ChooseDoor, UseButtonWidth, UseButtonColor);
 
         // Special skills: only the characters who have them get the button.
         if (c.Role == CharacterRole.Hacker)
-            AddAction("camera", "Camera off", () => SetMode(PlanMode.ChooseCamera), SkillButtonWidth, CameraButtonColor);
+            AddTargetAction("camera", "Camera off", PlanMode.ChooseCamera, SkillButtonWidth, CameraButtonColor);
         if (c.Role == CharacterRole.Technician && world.Doors.Exists(d => d.Kind == DoorKind.Laser))
-            AddAction("laser", "Laser off", () => SetMode(PlanMode.ChooseLaser), SkillButtonWidth, SkillButtonColor);
+            AddTargetAction("laser", "Laser off", PlanMode.ChooseLaser, SkillButtonWidth, SkillButtonColor);
         if (c.Role == CharacterRole.Impostor && spawner.Guards.Count > 0)
-            AddAction("distract", "Distract", () => SetMode(PlanMode.ChooseGuard), SkillButtonWidth, SkillButtonColor);
+            AddTargetAction("distract", "Distract", PlanMode.ChooseGuard, SkillButtonWidth, SkillButtonColor);
         if (world.Panels.Count > 0)
-            AddAction("panel", "Press panel", () => SetMode(PlanMode.ChoosePanel), SkillButtonWidth);
+            AddTargetAction("panel", "Press panel", PlanMode.ChoosePanel, SkillButtonWidth);
 
         // The safe around the diamond: cracked (no code) or opened with a code from the clues.
         Safe safe = world.Safe;
@@ -330,6 +348,14 @@ public class PlanningUI : MonoBehaviour
         }
 
         AddAction("undo", "Undo", Undo, UndoButtonWidth);
+    }
+
+    /// <summary>An action that needs a target: after the press it waits, highlighted, for a tap on the map.</summary>
+    void AddTargetAction(string id, string label, PlanMode mode, float width, Color? color = null)
+    {
+        AddAction(id, label, () => SetMode(mode), width, color);
+        Button b = actionButtons[id];
+        targetButtons[mode] = (b, b.image.color);
     }
 
     void AddAction(string id, string label, UnityEngine.Events.UnityAction onClick, float width, Color? color = null)
@@ -561,9 +587,9 @@ public class PlanningUI : MonoBehaviour
         float longest = 0f;
         foreach (Character c in chars) longest = Mathf.Max(longest, c.PlanEndTime);
         float seconds = Mathf.Max(Mathf.Max(longest + TimelineExtraSeconds, TimelineSeconds),
-                                  (timelineView.rect.width - 2 * TimelinePad) / pixelsPerSecond);
+                                  (timelineView.rect.width - Numbers.Twice * TimelinePad) / pixelsPerSecond);
         int markSeconds = Mathf.FloorToInt(seconds / MarkEverySeconds) * MarkEverySeconds;
-        timelineContent.sizeDelta = new Vector2(2 * TimelinePad + seconds * pixelsPerSecond, timelineContent.sizeDelta.y);
+        timelineContent.sizeDelta = new Vector2(Numbers.Twice * TimelinePad + seconds * pixelsPerSecond, timelineContent.sizeDelta.y);
         for (int i = 0; i < chars.Count; i++)
         {
             Character c = chars[i];
@@ -572,13 +598,13 @@ public class PlanningUI : MonoBehaviour
             Image stripe = UIKit.NewImage("Row", timelineArea, new Color(1, 1, 1, selected ? SelectedRowAlpha : RowAlpha));
             stripe.raycastTarget = false;
             var srt = stripe.rectTransform;
-            srt.anchorMin = new Vector2(0, 1); srt.anchorMax = new Vector2(1, 1); srt.pivot = new Vector2(0, 1);
+            srt.anchorMin = new Vector2(0, 1); srt.anchorMax = Vector2.one; srt.pivot = new Vector2(0, 1);
             srt.sizeDelta = new Vector2(0, rowHeight - RowGap); srt.anchoredPosition = new Vector2(0, -i * rowHeight);
             timelineItems.Add(stripe.gameObject);
 
             Text name = UIKit.NewText(nameColumn, c.DisplayName, nameSize, TextAnchor.MiddleRight,
                                       selected ? RoleColor(c.Role) : UIKit.Muted, FontStyle.Bold);
-            UIKit.Place(name.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(-NameRight, -i * rowHeight), new Vector2(NameColumnWidth, rowHeight));
+            UIKit.Place(name.rectTransform, new Vector2(0, 1), Vector2.one, new Vector2(-NameRight, -i * rowHeight), new Vector2(NameColumnWidth, rowHeight));
             timelineItems.Add(name.gameObject);
 
             // Tapping a name opens that character's plan, like tapping them on the map.
@@ -612,13 +638,35 @@ public class PlanningUI : MonoBehaviour
                 }
                 timelineItems.Add(block.gameObject);
             }
+
+            // "Cam off" takes the Hacker no time, so it is only a line. A band along the bottom of
+            // the row, over the later blocks, shows every second the camera stays switched off.
+            foreach (Command cmd in c.Plan)
+            {
+                if (!(cmd is DisableCameraCommand cam)) continue;
+                float blockHeight = rowHeight - BlockInset;
+                float bandHeight = blockHeight * CameraSpanPart;
+                Color bandColor = cmd.Problem != null ? ProblemBlockColor : CameraBlockColor;
+                if (!selected) bandColor *= OtherRowDim;
+                bandColor.a = CameraSpanAlpha;
+                Image band = UIKit.NewImage("Camera off span", timelineArea, bandColor);
+                band.raycastTarget = false;
+                UIKit.Place(band.rectTransform, new Vector2(0, 1), new Vector2(0, 1),
+                            new Vector2(cam.StartTime * pixelsPerSecond, -i * rowHeight - RowGap - (blockHeight - bandHeight)),
+                            new Vector2(cam.Seconds * pixelsPerSecond, bandHeight));
+                Text text = UIKit.NewText(band.rectTransform, $"Cam off {cam.Seconds:0}s", blockSize, TextAnchor.MiddleCenter, Color.white);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = MinLabelSize;
+                text.resizeTextMaxSize = blockSize;
+                timelineItems.Add(band.gameObject);
+            }
         }
 
         // Second marks along the timeline.
         for (int s = 0; s <= markSeconds; s += MarkEverySeconds)
         {
             Text mark = UIKit.NewText(timelineArea, s + "s", MarkFontSize, TextAnchor.UpperCenter, UIKit.Muted);
-            UIKit.Place(mark.rectTransform, new Vector2(0, 0), new Vector2(0.5f, 1), new Vector2(s * pixelsPerSecond, -MarkTop), MarkSize);
+            UIKit.Place(mark.rectTransform, Vector2.zero, UIKit.TopCenter, new Vector2(s * pixelsPerSecond, -MarkTop), MarkSize);
             timelineItems.Add(mark.gameObject);
         }
         playhead.SetAsLastSibling();
@@ -646,7 +694,7 @@ public class PlanningUI : MonoBehaviour
         float x = TimelinePad + t * pixelsPerSecond;
         float left = -timelineContent.anchoredPosition.x;
         if (x >= left + TimelinePad && x <= left + viewWidth - TimelinePad) return;
-        float target = x < left + TimelinePad ? x - 4 * TimelinePad : x - viewWidth + 4 * TimelinePad;
+        float target = x < left + TimelinePad ? x - ScrollLead * TimelinePad : x - viewWidth + ScrollLead * TimelinePad;
         timelineScroll.horizontalNormalizedPosition = Mathf.Clamp(target, 0f, extra) / extra;
     }
 
@@ -688,12 +736,12 @@ public class PlanningUI : MonoBehaviour
         if (row < 0 || c.Plan.Count == 0) return UIKit.ScreenRect(timelineArea);
         Command cmd = c.Plan[c.Plan.Count - 1];
         float rowHeight = RowHeight;
-        var corners = new Vector3[4]; // bottom-left, top-left, top-right, bottom-right
+        var corners = new Vector3[UIKit.RectCorners]; // bottom-left, top-left, top-right, bottom-right
         timelineArea.GetWorldCorners(corners);
         float scale = timelineArea.lossyScale.x;
-        float x0 = corners[1].x + cmd.StartTime * pixelsPerSecond * scale;
+        float x0 = corners[UIKit.TopLeftCorner].x + cmd.StartTime * pixelsPerSecond * scale;
         float w = Mathf.Max(cmd.Duration * pixelsPerSecond, MinBlockWidth) * scale;
-        float yTop = corners[1].y - row * rowHeight * scale;
+        float yTop = corners[UIKit.TopLeftCorner].y - row * rowHeight * scale;
         return Rect.MinMaxRect(x0, yTop - rowHeight * scale, x0 + w, yTop);
     }
 
@@ -736,29 +784,29 @@ public class PlanningUI : MonoBehaviour
         // Top bar: status text, Home, RUN.
         Image top = UIKit.NewImage("Top Bar", root, UIKit.Panel);
         var trt = top.rectTransform;
-        trt.anchorMin = new Vector2(0, 1); trt.anchorMax = new Vector2(1, 1); trt.pivot = new Vector2(0.5f, 1);
+        trt.anchorMin = new Vector2(0, 1); trt.anchorMax = Vector2.one; trt.pivot = UIKit.TopCenter;
         trt.sizeDelta = new Vector2(0, topBarHeight); trt.anchoredPosition = Vector2.zero;
         topBarRect = trt;
 
         Button home = UIKit.NewButton(trt, "< Home", SceneFlow.ShowMainMenu);
-        UIKit.Place((RectTransform)home.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(Margin, 0), SmallButtonSize);
+        UIKit.Place((RectTransform)home.transform, UIKit.MiddleLeft, UIKit.MiddleLeft, new Vector2(Margin, 0), SmallButtonSize);
 
         statusText = UIKit.NewText(trt, "", StatusFontSize, TextAnchor.MiddleLeft, Color.white);
         UIKit.Stretch(statusText.rectTransform, StatusLeft, 0, StatusRight, 0);
 
         // Shown only while the player is zoomed in: back to the whole map.
         fitButton = UIKit.NewButton(trt, "Fit map", () => panZoom.ResetView());
-        UIKit.Place((RectTransform)fitButton.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(FitButtonX, 0), SmallButtonSize);
+        UIKit.Place((RectTransform)fitButton.transform, UIKit.MiddleRight, UIKit.MiddleRight, new Vector2(FitButtonX, 0), SmallButtonSize);
         fitButton.gameObject.SetActive(false);
 
         runButton = UIKit.NewButton(trt, "RUN  >", Run, UIKit.Green, RunFontSize);
-        UIKit.Place((RectTransform)runButton.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Margin, 0), RunButtonSize);
+        UIKit.Place((RectTransform)runButton.transform, UIKit.MiddleRight, UIKit.MiddleRight, new Vector2(-Margin, 0), RunButtonSize);
 
         // Bottom panel: the selected character's timeline window.
         Image p = UIKit.NewImage("Timeline Window", root, UIKit.Panel);
         panel = p.gameObject;
         var prt = p.rectTransform;
-        prt.anchorMin = new Vector2(0, 0); prt.anchorMax = new Vector2(1, 0); prt.pivot = new Vector2(0.5f, 0);
+        prt.anchorMin = Vector2.zero; prt.anchorMax = new Vector2(1, 0); prt.pivot = UIKit.BottomCenter;
         prt.sizeDelta = new Vector2(0, panelHeight); prt.anchoredPosition = Vector2.zero;
 
         panelPortrait = UIKit.NewSprite("Portrait", prt, null, Color.white);
@@ -770,12 +818,12 @@ public class PlanningUI : MonoBehaviour
         // when they don't fit between the name and the Done button.
         Image actionViewImage = UIKit.NewImage("Actions View", prt, Color.clear);
         actionView = actionViewImage.rectTransform;
-        actionView.anchorMin = new Vector2(0, 1); actionView.anchorMax = new Vector2(1, 1); actionView.pivot = new Vector2(0, 1);
+        actionView.anchorMin = new Vector2(0, 1); actionView.anchorMax = Vector2.one; actionView.pivot = new Vector2(0, 1);
         actionView.offsetMin = new Vector2(ActionBarLeft, -ActionBarBottom); actionView.offsetMax = new Vector2(-ActionBarRight, -PanelTop);
         actionView.gameObject.AddComponent<RectMask2D>();
 
         actionBar = UIKit.NewRect("Actions", actionView);
-        actionBar.anchorMin = new Vector2(0, 0); actionBar.anchorMax = new Vector2(0, 1); actionBar.pivot = new Vector2(0, 0.5f);
+        actionBar.anchorMin = Vector2.zero; actionBar.anchorMax = new Vector2(0, 1); actionBar.pivot = UIKit.MiddleLeft;
         actionBar.offsetMin = Vector2.zero; actionBar.offsetMax = Vector2.zero;
         var layout = actionBar.gameObject.AddComponent<HorizontalLayoutGroup>();
         layout.spacing = ActionSpacing; layout.childControlWidth = true; layout.childControlHeight = true;
@@ -784,43 +832,43 @@ public class PlanningUI : MonoBehaviour
 
         Scrollbar actionScrollbar = NewScrollbar("Actions Scrollbar", prt);
         var abr = (RectTransform)actionScrollbar.transform;
-        abr.anchorMin = new Vector2(0, 1); abr.anchorMax = new Vector2(1, 1); abr.pivot = new Vector2(0, 1);
+        abr.anchorMin = new Vector2(0, 1); abr.anchorMax = Vector2.one; abr.pivot = new Vector2(0, 1);
         abr.offsetMin = new Vector2(ActionBarLeft, -ActionBarBottom - ScrollbarGap - ScrollbarHeight);
         abr.offsetMax = new Vector2(-ActionBarRight, -ActionBarBottom - ScrollbarGap);
         NewHorizontalScroll(actionView, actionBar, actionScrollbar);
 
         doneButton = UIKit.NewButton(prt, "Done", ClosePanel, UIKit.Green, DoneFontSize);
-        UIKit.Place((RectTransform)doneButton.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Margin, -PanelTop), DoneButtonSize);
+        UIKit.Place((RectTransform)doneButton.transform, Vector2.one, Vector2.one, new Vector2(-Margin, -PanelTop), DoneButtonSize);
 
         // The character names stay put; the rows to their right scroll sideways as the plans grow.
         nameColumn = UIKit.NewRect("Names", prt);
-        nameColumn.anchorMin = new Vector2(0, 0); nameColumn.anchorMax = new Vector2(1, 1); nameColumn.pivot = new Vector2(0, 1);
+        nameColumn.anchorMin = Vector2.zero; nameColumn.anchorMax = Vector2.one; nameColumn.pivot = new Vector2(0, 1);
         nameColumn.offsetMin = new Vector2(TimelineLeft, timelineBottomInset);
         nameColumn.offsetMax = new Vector2(-Margin, -timelineTopInset);
 
         Image view = UIKit.NewImage("Timeline View", prt, new Color(1, 1, 1, RowAlpha));
         timelineView = view.rectTransform;
-        timelineView.anchorMin = new Vector2(0, 0); timelineView.anchorMax = new Vector2(1, 1); timelineView.pivot = new Vector2(0, 1);
+        timelineView.anchorMin = Vector2.zero; timelineView.anchorMax = Vector2.one; timelineView.pivot = new Vector2(0, 1);
         timelineView.offsetMin = new Vector2(TimelineLeft, timelineBottomInset - MarkStrip);
         timelineView.offsetMax = new Vector2(-Margin, -timelineTopInset);
         view.gameObject.AddComponent<RectMask2D>();
 
         // The scrolled content: a little room on the left so the "0s" mark isn't cut off.
         timelineContent = UIKit.NewRect("Timeline Content", timelineView);
-        timelineContent.anchorMin = new Vector2(0, 0); timelineContent.anchorMax = new Vector2(0, 1); timelineContent.pivot = new Vector2(0, 1);
-        timelineContent.offsetMin = Vector2.zero; timelineContent.offsetMax = new Vector2(2 * TimelinePad + TimelineSeconds * pixelsPerSecond, 0);
+        timelineContent.anchorMin = Vector2.zero; timelineContent.anchorMax = new Vector2(0, 1); timelineContent.pivot = new Vector2(0, 1);
+        timelineContent.offsetMin = Vector2.zero; timelineContent.offsetMax = new Vector2(Numbers.Twice * TimelinePad + TimelineSeconds * pixelsPerSecond, 0);
 
         Image area = UIKit.NewImage("Timeline", timelineContent, Color.clear);
         timelineArea = area.rectTransform;
         area.gameObject.AddComponent<TimelineScrubber>().ui = this;
-        timelineArea.anchorMin = new Vector2(0, 0); timelineArea.anchorMax = new Vector2(1, 1);
+        timelineArea.anchorMin = Vector2.zero; timelineArea.anchorMax = Vector2.one;
         timelineArea.pivot = new Vector2(0, 1);
         timelineArea.offsetMin = new Vector2(TimelinePad, MarkStrip);   // the second marks sit under the rows
         timelineArea.offsetMax = new Vector2(-TimelinePad, 0);
 
         Scrollbar timelineScrollbar = NewScrollbar("Timeline Scrollbar", prt);
         var tbr = (RectTransform)timelineScrollbar.transform;
-        tbr.anchorMin = new Vector2(0, 0); tbr.anchorMax = new Vector2(1, 0); tbr.pivot = new Vector2(0, 0);
+        tbr.anchorMin = Vector2.zero; tbr.anchorMax = new Vector2(1, 0); tbr.pivot = Vector2.zero;
         tbr.offsetMin = new Vector2(TimelineLeft, timelineBottomInset - MarkStrip - ScrollbarGap - ScrollbarHeight);
         tbr.offsetMax = new Vector2(-Margin, timelineBottomInset - MarkStrip - ScrollbarGap);
         timelineScroll = NewHorizontalScroll(timelineView, timelineContent, timelineScrollbar);
@@ -828,8 +876,8 @@ public class PlanningUI : MonoBehaviour
         Image ph = UIKit.NewImage("Playhead", timelineArea, UIKit.Gold);
         ph.raycastTarget = false;
         playhead = ph.rectTransform;
-        playhead.anchorMin = new Vector2(0, 0); playhead.anchorMax = new Vector2(0, 1);
-        playhead.pivot = new Vector2(0.5f, 0.5f);
+        playhead.anchorMin = Vector2.zero; playhead.anchorMax = new Vector2(0, 1);
+        playhead.pivot = UIKit.Middle;
         playhead.sizeDelta = new Vector2(PlayheadWidth, 0);
 
         BuildFailWindow(root);
@@ -843,16 +891,16 @@ public class PlanningUI : MonoBehaviour
         failWindow = shade.gameObject;
 
         Image box = UIKit.NewImage("Box", shade.rectTransform, UIKit.Panel);
-        UIKit.Place(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, FailBoxSize);
+        UIKit.Place(box.rectTransform, UIKit.Middle, UIKit.Middle, Vector2.zero, FailBoxSize);
 
         Text title = UIKit.NewText(box.rectTransform, "Attempt failed", FailTitleFontSize, TextAnchor.UpperCenter, FailTitleColor, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), FailTitlePos, FailTitleSize);
+        UIKit.Place(title.rectTransform, UIKit.TopCenter, UIKit.TopCenter, FailTitlePos, FailTitleSize);
 
         failReason = UIKit.NewText(box.rectTransform, "", FailReasonFontSize, TextAnchor.UpperCenter, Color.white);
-        UIKit.Place(failReason.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), FailReasonPos, FailReasonSize);
+        UIKit.Place(failReason.rectTransform, UIKit.TopCenter, UIKit.TopCenter, FailReasonPos, FailReasonSize);
 
         Button back = UIKit.NewButton(box.rectTransform, "Back to planning", BackToPlanning, UIKit.Green, BackFontSize);
-        UIKit.Place((RectTransform)back.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), BackButtonPos, BackButtonSize);
+        UIKit.Place((RectTransform)back.transform, UIKit.BottomCenter, UIKit.BottomCenter, BackButtonPos, BackButtonSize);
 
         failWindow.SetActive(false);
     }

@@ -39,7 +39,7 @@ public class OpeningScreen : MonoBehaviour
         [Tooltip("Zoom at the start and at the end of the panel (1 = whole picture).")]
         public float zoomFrom = 1f, zoomTo = 1.12f;
         [Tooltip("Point the camera zooms toward, 0..1 across the picture (0,0 = bottom left).")]
-        public Vector2 focus = new Vector2(0.5f, 0.5f);
+        public Vector2 focus = UIKit.Middle;
     }
 
     [SerializeField]
@@ -92,8 +92,13 @@ public class OpeningScreen : MonoBehaviour
 
     void Start()
     {
-        // In a build, the story plays only on the first launch. In the editor, pressing Play
-        // in this scene always shows it, so it can be checked while working on it.
+        // In a build, the story plays once for each account, right after signing in. In the editor,
+        // pressing Play in this scene always shows it, so it can be checked while working on it.
+        if (!Session.ReplayOpening && PlayerProgress.WaitingForSignIn)
+        {
+            SceneFlow.ShowMainMenu();   // sign in first; the story plays right after
+            return;
+        }
         if (PlayerProgress.OpeningSeen && !Session.ReplayOpening && !Application.isEditor)
         {
             Finish();
@@ -139,7 +144,7 @@ public class OpeningScreen : MonoBehaviour
 
         // Caption bar at the bottom.
         Image bar = UIKit.NewImage("Caption bar", canvas, new Color(0f, 0f, 0f, CaptionBarAlpha));
-        UIKit.Place(bar.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, CaptionBarSize);
+        UIKit.Place(bar.rectTransform, UIKit.BottomCenter, UIKit.BottomCenter, Vector2.zero, CaptionBarSize);
         bar.raycastTarget = false;
         caption = UIKit.NewText(bar.transform, "", captionSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
         UIKit.Stretch(caption.rectTransform, CaptionSideMargin, 0, CaptionSideMargin, 0);

@@ -6,6 +6,8 @@ using UnityEngine;
 public abstract class HeistRoutes
 {
     protected LevelSpawner spawner;
+    /// <summary>Where the van stands: the routes end there. A placement study may move it.</summary>
+    protected Vector2Int Van = new Vector2Int(18, 12);
     protected static Vector2Int C(int x, int y) => new Vector2Int(x, y);
 
     protected Character Crew(CharacterRole role) => spawner.Characters.Single(c => c.Role == role);
@@ -29,7 +31,7 @@ public abstract class HeistRoutes
         Plan(tech,
              new MoveCommand(C(17, 12)),
              new OpenDoorCommand(Door(17, 11)),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
         Plan(sneak,
              new MoveCommand(C(17, 12)),
              new WaitCommand(2.5f),
@@ -37,7 +39,7 @@ public abstract class HeistRoutes
              new SafeCommand(null),
              new MoveCommand(C(15, 1)),
              new PickupCommand(),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
     }
 
     protected void MuseumRoute()
@@ -52,7 +54,7 @@ public abstract class HeistRoutes
              new DistractCommand(g2),
              new WaitCommand(45.5f),
              new DistractCommand(g2),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
         // The Burglar opens the security office behind G1's back, reads the code's first half
         // on the terminal screen and turns every laser off there, then crosses the gallery.
         Plan(burglar,
@@ -70,14 +72,14 @@ public abstract class HeistRoutes
              new PickupCommand(),
              new MoveCommand(C(11, 2)),
              new WaitCommand(9.5f),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
         // The Hacker stays outside and blinds the gallery camera on the way in and out.
         Plan(hacker,
              new WaitCommand(20.5f),
              new DisableCameraCommand(galleryCam, spawner.CameraOffSeconds),
              new WaitCommand(25.5f),
              new DisableCameraCommand(galleryCam, spawner.CameraOffSeconds),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
     }
 
     protected void BankRoute()
@@ -93,7 +95,7 @@ public abstract class HeistRoutes
              new WaitCommand(2f),
              new MoveCommand(C(17, 2)),
              new OpenDoorCommand(Door(16, 2)),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
         // The Impostor keeps G3 talking in the storage room while the others use his corridor.
         Plan(impostor,
              new MoveCommand(C(17, 12)),
@@ -105,7 +107,7 @@ public abstract class HeistRoutes
              new DistractCommand(g3),
              new DistractCommand(g3),
              new DistractCommand(g3),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
         // The Sneak crawls through the vent, types the code and brings the diamond back.
         Plan(sneak,
              new MoveCommand(C(17, 12)),
@@ -115,10 +117,10 @@ public abstract class HeistRoutes
              new MoveCommand(C(15, 1)),
              new PickupCommand(),
              new WaitCommand(2.5f),
-             new MoveCommand(C(18, 12)));
+             new MoveCommand(Van));
         // The Hacker waits at the van and keeps the corridor cameras off, five seconds at a time.
-        var steps = new List<Command> { new MoveCommand(C(18, 12)), new WaitCommand(2.9f) };
-        SecurityCamera[] corridor = { CameraAt(C(17, 3)), CameraAt(C(17, 8)), CameraAt(C(14, 5)) };
+        var steps = new List<Command> { new MoveCommand(Van), new WaitCommand(2.9f) };
+        SecurityCamera[] corridor = { CameraAt(C(17, 3)), CameraAt(C(14, 5)) };
         for (int round = 0; round < 6; round++)
         {
             if (round > 0) steps.Add(new WaitCommand(spawner.CameraOffSeconds));

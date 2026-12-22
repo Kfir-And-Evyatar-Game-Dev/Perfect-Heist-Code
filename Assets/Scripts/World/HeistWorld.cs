@@ -11,6 +11,8 @@ public class HeistWorld
     public readonly List<Door> Doors = new List<Door>();
     public readonly List<Vector2Int> Terminals = new List<Vector2Int>();
     public readonly List<Guard> Guards = new List<Guard>();
+    public readonly List<Character> Crew = new List<Character>();
+    public readonly List<SwingDoor> SwingDoors = new List<SwingDoor>();
     public readonly List<SecurityCamera> Cameras = new List<SecurityCamera>();
     public DifficultySettings Settings { get; }
 
@@ -110,20 +112,39 @@ public class HeistWorld
     }
 
     /// <summary>
-    /// True when a closed solid door (locked, service, double gate, exit) stands between the two
-    /// points at time t: guards and cameras can't see through it. Vents, grates and lasers let sight through.
+    /// True when a closed solid door (locked, service, double gate, exit, or a swinging door
+    /// nobody stands in, or a grate still screwed on) is between the two points at time t: guards
+    /// and cameras can't see through it. Vents, unscrewed grates and lasers let sight through.
     /// </summary>
     public bool DoorBlocksSight(Vector2 from, Vector2 to, float t)
     {
         if (Map == null) return false;
+        List<Vector2Int> closed = ClosedDoorsAt(t);
+        return closed.Count > 0 && !Map.HasLineOfSight(from, to, closed);
+    }
+
+    /// <summary>
+    /// The cells of the solid doors that are shut at time t, which block sight like walls.
+    /// The list is reused: read it before the next call.
+    /// </summary>
+    public List<Vector2Int> ClosedDoorsAt(float t)
+    {
         closedDoors.Clear();
         foreach (Door d in Doors)
         {
-            if (d.Kind == DoorKind.Vent || d.Kind == DoorKind.Grate || d.Kind == DoorKind.Laser) continue;
+            if (d.Kind == DoorKind.Vent || d.Kind == DoorKind.Laser) continue;   // a grate counts until it is unscrewed
             if (!d.IsOpenAt(t)) closedDoors.Add(d.Cell);
         }
-        return closedDoors.Count > 0 && !Map.HasLineOfSight(from, to, closedDoors);
+        foreach (SwingDoor s in SwingDoors)
+            if (!s.IsOpenAt(t)) closedDoors.Add(s.Cell);
+        return closedDoors;
     }
+
+    /// <summary>The time on the screen now (the planning preview or the run), set by the level.</summary>
+    public System.Func<float> Now { get; set; }
+
+    /// <summary>The doors shut at the time on the screen, for drawing what guards and cameras see.</summary>
+    public List<Vector2Int> ClosedDoorsNow() => Now == null ? null : ClosedDoorsAt(Now());
 
     readonly List<Vector2Int> closedDoors = new List<Vector2Int>();
 
@@ -139,6 +160,31 @@ public class HeistWorld
     {
         Door door = DoorAt(cell);
         return door != null && door.Blocks(role, t);
+    }
+
+    /// <summary>
+    /// True when a crew member running for the van can't pass the cell. Shut doors are kicked
+    /// open on the way (the alarm is on anyway); vents and grates still let only the Sneak through.
+    /// </summary>
+    public bool BlocksFleeing(Vector2Int cell, CharacterRole role)
+    {
+        Door door = DoorAt(cell);
+        if (door == null) return false;
+        if (door.Kind == DoorKind.Vent || door.Kind == DoorKind.Grate) return role != CharacterRole.Sneak;
+        return false;
+    }
+
+    /// <summary>
+    /// True when a guard can't be in the cell at time t. The same doors hold him back as the crew:
+    /// a door is shut until someone opens it, and vents and grates are too narrow for him.
+    /// Lasers don't stop him (they only raise the alarm, and it is already raised when he runs).
+    /// </summary>
+    public bool BlocksGuard(Vector2Int cell, float t)
+    {
+        Door door = DoorAt(cell);
+        if (door == null || door.Kind == DoorKind.Laser) return false;
+        if (door.Kind == DoorKind.Vent || door.Kind == DoorKind.Grate) return true;
+        return !door.IsOpenAt(t);
     }
 
     /// <summary>Clears what the last plan opened or distracted, before the plan is laid out again.</summary>

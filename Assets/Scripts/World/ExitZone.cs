@@ -41,7 +41,7 @@ public class ExitZone : MonoBehaviour
     {
         if (driveStart < 0f) return;
         float t = runTime - driveStart;
-        float distance = 0.5f * acceleration * t * t;
+        float distance = Numbers.Half * acceleration * t * t;
         transform.position = parkedPosition + Vector3.right * distance;
     }
 

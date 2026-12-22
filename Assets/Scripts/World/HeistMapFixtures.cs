@@ -236,20 +236,20 @@ public sealed class HeistMapFixtures : MonoBehaviour
             {
                 for (int x = 0; x < size; x++)
                 {
-                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), Vector2.one * size / 2f) / (size / 2f);
+                    float d = Vector2.Distance(new Vector2(x + Numbers.Half, y + Numbers.Half), Vector2.one * size * Numbers.Half) / (size * Numbers.Half);
                     pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d) * Mathf.Clamp01(1f - d));
                 }
             }
             texture.SetPixels(pixels);
             texture.Apply();
-            glowSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            glowSprite = Sprite.Create(texture, new Rect(0, 0, size, size), Numbers.Middle, size);
             return glowSprite;
         }
     }
 
     void Update()
     {
-        float alpha = Mathf.Lerp(pulseMinAlpha, 1f, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * pulseSpeed));
+        float alpha = Mathf.Lerp(pulseMinAlpha, 1f, Numbers.Unit(Mathf.Sin(Time.unscaledTime * pulseSpeed)));
         if (spawner == null && pulses.Count > 0) spawner = FindFirstObjectByType<LevelSpawner>();
         for (int i = 0; i < pulses.Count; i++)
         {
@@ -265,7 +265,7 @@ public sealed class HeistMapFixtures : MonoBehaviour
         foreach (FixtureLight light in lights)
         {
             float t = Time.unscaledTime * lightSpeed + light.phase;
-            float a = light.blink ? (Mathf.Repeat(t, 1f) < BlinkOnPart ? 1f : BlinkOffAlpha) : Mathf.Lerp(GlowMinAlpha, 1f, 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f));
+            float a = light.blink ? (Mathf.Repeat(t, 1f) < BlinkOnPart ? 1f : BlinkOffAlpha) : Mathf.Lerp(GlowMinAlpha, 1f, Numbers.Unit(Mathf.Sin(t * Numbers.FullCircle)));
             Color c = light.color;
             c.a *= a;
             light.renderer.color = c;

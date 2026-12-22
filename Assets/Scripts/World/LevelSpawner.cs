@@ -84,10 +84,14 @@ public class LevelSpawner : MonoBehaviour
     void Start()
     {
         map.EnableWallCollisions3D();
-        World = new HeistWorld(difficulty) { Map = map };
+        World = new HeistWorld(difficulty) { Map = map, Now = () => clock.CurrentTime };
         Spawn();
         World.Guards.AddRange(guards);
+        foreach (Guard g in guards) g.World = World;
+        World.Crew.AddRange(characters);
         World.Cameras.AddRange(cameras);
+        foreach (var (cell, wallLeftAndRight) in SwingDoor.FindDoorways(map))
+            World.SwingDoors.Add(SwingDoor.Create(transform, map, this, cell, wallLeftAndRight));
         if (useDemoPlan) ApplyDemoPlan();
         clock.SetActors(characters, guards, cameras, diamonds, vans);
         clock.SetDifficulty(difficulty);
@@ -182,7 +186,7 @@ public class LevelSpawner : MonoBehaviour
     {
         var door = new GameObject().AddComponent<Door>();
         door.transform.SetParent(transform, false);
-        door.Init(map, cell, kind, clock);
+        door.Init(map, cell, kind, clock, World);
         World.Doors.Add(door);
     }
 

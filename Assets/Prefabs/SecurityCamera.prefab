@@ -234,5 +234,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SecurityCamera
   rangeRenderer: {fileID: 1873808797560549639}
-  activeColor: {r: 1, g: 0, b: 0, a: 0.25}
+  activeColor: {r: 1, g: 0.08, b: 0.05, a: 0.42}
   disabledColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.2}
