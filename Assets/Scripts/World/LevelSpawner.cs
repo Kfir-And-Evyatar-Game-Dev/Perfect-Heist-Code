@@ -76,10 +76,10 @@ public class LevelSpawner : MonoBehaviour
     /// <summary>The player's choices from the menus. Given by ScreenBootstrap; null when the scene is started in a test.</summary>
     public HeistSession Session { get; set; }
     /// <summary>How long "Camera off" lasts, including the live event bonus (LiveConfig).</summary>
-    public float CameraOffSeconds => difficulty.CameraDisableSeconds + LiveConfig.Current.ActiveCameraOffBonusSeconds;
+    public float CameraOffSeconds => difficulty.CameraDisableSeconds + (Session?.MuseumOnline == true ? 0 : LiveConfig.Current.ActiveCameraOffBonusSeconds);
 
     /// <summary>The camera viewing radius, including the live event multiplier (LiveConfig).</summary>
-    public float CameraRadius => difficulty.CameraRadius * LiveConfig.Current.ActiveCameraRadiusMultiplier;
+    public float CameraRadius => difficulty.CameraRadius * (Session?.MuseumOnline == true ? 1 : LiveConfig.Current.ActiveCameraRadiusMultiplier);
 
     void Start()
     {

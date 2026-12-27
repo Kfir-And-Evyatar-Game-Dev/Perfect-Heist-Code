@@ -59,6 +59,31 @@ static class BuildTools
             "Done!\n\nUpload this file to itch.io:\n" + full, "OK");
     }
 
+    [MenuItem("Tools/Perfect Heist/Build Museum Online for Windows")]
+    public static void BuildMuseumWindows()
+    {
+        const string folder = "Builds/Museum-Coop-Windows";
+        Directory.CreateDirectory(folder);
+        string[] scenes = EditorBuildSettings.scenes
+            .Where(scene => scene.enabled)
+            .OrderBy(scene => Path.GetFileNameWithoutExtension(scene.path) == SceneFlow.MainMenuScene ? 0 : 1)
+            .Select(scene => scene.path)
+            .ToArray();
+
+        BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = scenes,
+            locationPathName = folder + "/Perfect Heist.exe",
+            target = BuildTarget.StandaloneWindows64,
+            extraScriptingDefines = new[] { "MUSEUM_ONLINE_PILOT" }
+        });
+
+        if (report.summary.result != BuildResult.Succeeded)
+            throw new System.InvalidOperationException("Museum Online build failed: " + report.summary.result);
+
+        Debug.Log("Museum Online Windows build ready: " + Path.GetFullPath(folder));
+    }
+
     const string AndroidApk = "Builds/PerfectHeist.apk";
 
     /// <summary>

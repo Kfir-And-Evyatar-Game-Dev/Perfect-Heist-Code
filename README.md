@@ -293,3 +293,9 @@ classDiagram
 ### בדיקת התאמה בין התרשים לקוד
 
 המימוש מרחיב את התרשים הראשוני במחלקת `PlanningMapPreview`, שאליה הועבר ציור המסלולים והסימונים מתוך `PlanningUI`. התרשים שלמעלה מתעד את החיבור החדש ואת האירוע שהממשק מקבל בסיום הרצה.
+
+## Museum Online pilot
+
+Import [Photon Fusion 2.1.4](https://doc.photonengine.com/fusion/v2/getting-started/sdk-download) into Unity and set the team's Fusion App ID in **Tools → Fusion → Fusion Hub → Welcome**. Use the same App ID on both builds. The SDK and local App ID settings stay outside source control.
+
+Build through **Tools → Perfect Heist → Build Museum Online for Windows**. Both players open **Museum Online** from the main menu. One creates a room and shares its eight-character code. The other joins with that code. The host plans the Hacker, and the guest plans the Burglar and Technician. Both can see the full plan. The run starts when both press **READY**.

@@ -111,3 +111,7 @@ InitTestScene*.unity*
 # Editor folders (VS Code, Rider)
 .vscode/
 .idea/
+
+# Photon SDK and local application settings (import from Photon).
+/Assets/Photon/
+/Assets/Photon.meta
