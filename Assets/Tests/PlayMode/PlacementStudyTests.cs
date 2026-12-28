@@ -21,17 +21,20 @@ public class PlacementStudyTests : HeistRoutes
     static readonly float[] AlarmPoints = { 0.25f, 0.5f, 0.75f, 1f };
     const float AfterDiamond = 0.5f;            // seconds after the pickup, for the last point
     const float TimeScale = 16f;
+    // Indexes in LevelInfo.All.
+    const int JewelryLevel = 1, MuseumLevel = 2, BankLevel = 3;
+    const int MovedGuard = 3;
     const float RealTimeout = 45f;
 
-    [UnityTest] public IEnumerator JewelryPlacements() => Study(1);
-    [UnityTest] public IEnumerator MuseumPlacements() => Study(2);
-    [UnityTest] public IEnumerator BankPlacements() => Study(3);
+    [UnityTest] public IEnumerator JewelryPlacements() => Study(JewelryLevel);
+    [UnityTest] public IEnumerator MuseumPlacements() => Study(MuseumLevel);
+    [UnityTest] public IEnumerator BankPlacements() => Study(BankLevel);
 
     // Round 2, the Museum: ways to make a getaway after the alarm possible. Van stays at (18,12).
     [UnityTest] public IEnumerator MuseumGuardRules()
     {
         var session = Resources.Load<HeistSession>(HeistSession.ResourcePath);
-        var level = LevelInfo.All[2];
+        var level = LevelInfo.All[MuseumLevel];
         DifficultySettings rules = null;
         string original = null;
         float oldScale = Time.timeScale;
@@ -51,10 +54,10 @@ public class PlacementStudyTests : HeistRoutes
                     if (freeze) r.GuardReactionSeconds = LongFreeze;
                 };
                 variantName = variant;
-                yield return Play(session, level, 2, VanCells[0], null, 0f);
-                foreach (CharacterRole seen in new[] { Carrier(2), Helper(2) })
+                yield return Play(session, level, MuseumLevel, VanCells[0], null, 0f);
+                foreach (CharacterRole seen in new[] { Carrier(MuseumLevel), Helper(MuseumLevel) })
                 foreach (float point in AlarmPoints)
-                    yield return Play(session, level, 2, VanCells[0], seen, point);
+                    yield return Play(session, level, MuseumLevel, VanCells[0], seen, point);
             }
         }
         finally
@@ -78,13 +81,13 @@ public class PlacementStudyTests : HeistRoutes
     string variantName = "van";
 
     static CharacterRole[] CrewFor(int level) =>
-        level == 1 ? new[] { CharacterRole.Technician, CharacterRole.Sneak } :
-        level == 2 ? new[] { CharacterRole.Impostor, CharacterRole.Burglar, CharacterRole.Hacker } :
+        level == JewelryLevel ? new[] { CharacterRole.Technician, CharacterRole.Sneak } :
+        level == MuseumLevel ? new[] { CharacterRole.Impostor, CharacterRole.Burglar, CharacterRole.Hacker } :
                      new[] { CharacterRole.Impostor, CharacterRole.Sneak, CharacterRole.Technician, CharacterRole.Hacker };
 
     // Who carries the diamond, and a helper who may be the one seen instead.
-    static CharacterRole Carrier(int level) => level == 2 ? CharacterRole.Burglar : CharacterRole.Sneak;
-    static CharacterRole Helper(int level) => level == 1 ? CharacterRole.Technician : CharacterRole.Impostor;
+    static CharacterRole Carrier(int level) => level == MuseumLevel ? CharacterRole.Burglar : CharacterRole.Sneak;
+    static CharacterRole Helper(int level) => level == JewelryLevel ? CharacterRole.Technician : CharacterRole.Impostor;
 
     IEnumerator Study(int levelIndex)
     {
@@ -130,7 +133,7 @@ public class PlacementStudyTests : HeistRoutes
             var spawnerHere = UnityEngine.Object.FindFirstObjectByType<LevelSpawner>();
             var routes = (System.Collections.Generic.List<GuardRoute>)typeof(LevelSpawner)
                 .GetField("guardRoutes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(spawnerHere);
-            GuardRoute g3 = routes.Find(r => r.guardNumber == 3);
+            GuardRoute g3 = routes.Find(r => r.guardNumber == MovedGuard);
             g3.patrolEnd = Guard3End;
             g3.period = Guard3Period;
         }
@@ -164,7 +167,7 @@ public class PlacementStudyTests : HeistRoutes
         Assert.AreEqual(1, spawner.Vans.Count);
         Assert.AreEqual(van, spawner.Map.WorldToDoc(spawner.Vans[0].transform.position), "Van was not moved");
         foreach (Character c in spawner.Characters) c.Plan.Clear();
-        if (levelIndex == 1) JewelryRoute(); else if (levelIndex == 2) MuseumRoute(); else BankRoute();
+        if (levelIndex == JewelryLevel) JewelryRoute(); else if (levelIndex == MuseumLevel) MuseumRoute(); else BankRoute();
         Assert.IsTrue(PlanLayout.PrepareAll(spawner.Characters, spawner.World), "Route has no path");
 
         Character carrier = Crew(Carrier(levelIndex));

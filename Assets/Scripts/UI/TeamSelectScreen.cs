@@ -37,7 +37,7 @@ public class TeamSelectScreen : MonoBehaviour
     const float InfoTextX = 420f;              // text column right of the portrait
     const float InfoTextWidth = 640f;
     const float InfoNameY = -40f, InfoTaglineY = -125f, InfoSkillsY = -195f, InfoAbilitiesY = -250f, InfoNoteY = 130f;
-    const float InfoNameHeight = 80f, InfoLineHeight = 50f, InfoAbilitiesHeight = 160f;
+    const float InfoNameHeight = 80f, InfoLineHeight = 50f, InfoAbilitiesHeight = 130f;   // ends where the note starts
     const int InfoNameFontSize = 64, InfoTaglineFontSize = 32, InfoSkillsFontSize = 34, InfoNoteFontSize = 30, AddFontSize = 36;
     const int MaxTextShrink = 2;               // long skill text may shrink to half its size
     static readonly Color InfoNoteColor = new Color(1f, 0.6f, 0.4f);
@@ -67,14 +67,19 @@ public class TeamSelectScreen : MonoBehaviour
     CharacterInfo shown;
 
     Text crewText;
+    Text subtitle;
+    OnlineCrewSelection online;
+    System.Action leaveRoom;
+    readonly Dictionary<CharacterRole, Text> ownershipLabels = new();
     Button startButton;
     Button showGuideButton;   // only in the tutorial, after the guide was skipped
 
     void Start()
     {
+        if (online != null) return;
         level = Session.CurrentLevel;
         RestoreCrew();
-        Build();
+        Build(UIKit.CreateCanvas("Crew Select").transform);
         Refresh();
         if (level.isTutorial) RunTutorialGuide();
     }
@@ -86,6 +91,22 @@ public class TeamSelectScreen : MonoBehaviour
         if (level.isTutorial || result == null) return;
         foreach (CharacterRole role in result.LastCrew)
             if (level.Allows(role) && !crew.Contains(role) && crew.Count < level.teamSize) crew.Add(role);
+    }
+
+    /// <summary>The same screen inside an online room: the two players share the crew between them.</summary>
+    public void OpenOnline(Transform parent, LevelInfo chosen, OnlineCrewSelection selection, System.Action leave)
+    {
+        level = chosen;
+        online = selection;
+        leaveRoom = leave;
+        Build(parent);
+        online.Changed += Refresh;
+        Refresh();
+    }
+
+    void OnDestroy()
+    {
+        if (online != null) online.Changed -= Refresh;
     }
 
     // ------------------------------------------------------------------ actions
@@ -107,6 +128,12 @@ public class TeamSelectScreen : MonoBehaviour
     void ToggleShown()
     {
         if (shown == null) return;
+        if (online != null)
+        {
+            online.Choose(shown.role);
+            popup.SetActive(false);
+            return;
+        }
         if (crew.Contains(shown.role)) crew.Remove(shown.role);
         else if (crew.Count < level.teamSize) crew.Add(shown.role);
         popup.SetActive(false);
@@ -115,6 +142,11 @@ public class TeamSelectScreen : MonoBehaviour
 
     void Refresh()
     {
+        if (online != null)
+        {
+            RefreshOnline();
+            return;
+        }
         if (showGuideButton != null) showGuideButton.gameObject.SetActive(GuideRunner.AreSkipped(Session));
         foreach (var pair in inCrewBadges) pair.Value.SetActive(crew.Contains(pair.Key));
         crewText.text = $"Crew: {crew.Count} / {level.teamSize}";
@@ -131,8 +163,38 @@ public class TeamSelectScreen : MonoBehaviour
         }
     }
 
+    void RefreshOnline()
+    {
+        foreach (var pair in inCrewBadges)
+        {
+            bool assigned = online.Assigned(pair.Key);
+            bool yours = online.Yours(pair.Key);
+            pair.Value.SetActive(assigned);
+            pair.Value.GetComponent<Image>().color = yours ? UIKit.Green : UIKit.ButtonColor;
+            ownershipLabels[pair.Key].text = yours ? "YOU" : "PARTNER";
+        }
+        crewText.text = $"Crew: {online.CrewCount} / {level.teamSize}";
+        subtitle.text = $"{level.title}: {CrewShare.Describe(level.teamSize)}  |  {online.Status}";
+        startButton.interactable = online.CanConfirm;
+        UIKit.SetLabel(startButton, online.MyReady ? "Cancel ready" : "Ready");
+        if (shown == null) return;
+
+        bool owned = online.Yours(shown.role);
+        bool partner = online.Assigned(shown.role) && !owned;
+        addButton.interactable = online.CanChoose(shown.role);
+        UIKit.SetLabel(addButton, owned ? "Release character" : "Claim character");
+        popupNote.text = partner ? "Your partner plans this character." :
+            online.MyReady ? "Cancel ready to change your crew." :
+            !addButton.interactable ? $"The crew is shared: {CrewShare.Describe(level.teamSize)}." : "";
+    }
+
     void StartPlanning()
     {
+        if (online != null)
+        {
+            online.ConfirmCrew();
+            return;
+        }
         Session.SetCrew(crew);
         SceneFlow.ShowLevel(level);
     }
@@ -180,13 +242,16 @@ public class TeamSelectScreen : MonoBehaviour
 
     // ------------------------------------------------------------------ building
 
-    void Build()
+    void Build(Transform canvas)
     {
-        Transform canvas = UIKit.CreateCanvas("Crew Select").transform;
         Image bg = UIKit.NewImage("Background", canvas, UIKit.Background);
         UIKit.Stretch(bg.rectTransform);
 
-        Button back = UIKit.NewButton(canvas, "< Home", SceneFlow.ShowMainMenu);
+        Button back = UIKit.NewButton(canvas, online == null ? "< Home" : "< Leave", () =>
+        {
+            if (online == null) SceneFlow.ShowMainMenu();
+            else leaveRoom();
+        });
         UIKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Edge, -Edge), BackButtonSize);
 
         if (level.isTutorial)
@@ -198,9 +263,9 @@ public class TeamSelectScreen : MonoBehaviour
         Text title = UIKit.NewText(canvas, "Choose your crew", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
         UIKit.Place(title.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, -Edge), TitleSize);
 
-        Text sub = UIKit.NewText(canvas, $"{level.title}: this heist needs {level.teamSize} crew members. Tap a character to see their skills.",
+        subtitle = UIKit.NewText(canvas, $"{level.title}: this heist needs {level.teamSize} crew members. Tap a character to see their skills.",
                                  SubtitleFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
-        UIKit.Place(sub.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, SubtitleY), SubtitleSize);
+        UIKit.Place(subtitle.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, SubtitleY), SubtitleSize);
 
         RectTransform row = UIKit.NewRect("Characters", canvas);
         UIKit.Place(row, UIKit.Middle, UIKit.Middle, new Vector2(0, CardRowY), CardRowSize);
@@ -239,7 +304,7 @@ public class TeamSelectScreen : MonoBehaviour
         Image badge = UIKit.NewImage("In crew", rt, UIKit.Green);
         badge.raycastTarget = false;
         UIKit.Place(badge.rectTransform, UIKit.TopCenter, UIKit.Middle, new Vector2(0, -BadgeTop), BadgeSize);
-        UIKit.NewText(badge.rectTransform, "IN CREW", BadgeFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
+        ownershipLabels[info.role] = UIKit.NewText(badge.rectTransform, "IN CREW", BadgeFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
         inCrewBadges[info.role] = badge.gameObject;
 
         var button = card.gameObject.AddComponent<Button>();
@@ -276,6 +341,7 @@ public class TeamSelectScreen : MonoBehaviour
         popupAbilities.resizeTextForBestFit = true;   // longer skill lines shrink instead of spilling out
         popupAbilities.resizeTextMinSize = InfoSkillsFontSize / MaxTextShrink;
         popupAbilities.resizeTextMaxSize = InfoSkillsFontSize;
+        popupAbilities.verticalOverflow = VerticalWrapMode.Truncate;   // needed for best fit
 
         popupNote = UIKit.NewText(prt, "", InfoNoteFontSize, TextAnchor.MiddleLeft, InfoNoteColor);
         UIKit.Place(popupNote.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(InfoTextX, InfoNoteY), new Vector2(InfoTextWidth, InfoLineHeight));

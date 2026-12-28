@@ -140,6 +140,11 @@ public class PlanningUI : MonoBehaviour
     RectTransform actionView, nameColumn, timelineView, timelineContent;   // the scrolling parts
     ScrollRect timelineScroll;
     Button runButton, doneButton;
+    Text runLabel;
+    HeistCoop coop;
+    OnlineStatusBar onlineBar;   // only in an online heist
+    bool CanEditSelection => Selected != null && clock.State == RunState.Planning &&
+        (coop == null || coop.CanEdit(Selected));
     readonly Dictionary<string, Button> actionButtons = new Dictionary<string, Button>();
     // The buttons that wait for a tap on the map, by the mode they turn on, with their usual colour.
     readonly Dictionary<PlanMode, (Button button, Color normal)> targetButtons = new Dictionary<PlanMode, (Button, Color)>();
@@ -171,6 +176,18 @@ public class PlanningUI : MonoBehaviour
         ClosePanel();
         PlanChanged();
         Ready = true;
+        if (spawner.Session?.IsOnlineHeist == true)
+        {
+            coop = FindAnyObjectByType<HeistCoop>();
+            if (coop != null)
+            {
+                coop.Bind(this);
+                onlineBar = OnlineStatusBar.Create(topBarRect, coop);
+                foreach (Character character in spawner.Characters)
+                    if (coop.Owns(character)) { Select(character); break; }
+                SetStatus(coop.Status);
+            }
+        }
     }
 
     void OnEnable()
@@ -197,6 +214,11 @@ public class PlanningUI : MonoBehaviour
         BuildActionButtons(c);
         RefreshAll();
         bool vents = spawner.World.Doors.Exists(d => d.Kind == DoorKind.Vent || d.Kind == DoorKind.Grate);
+        if (coop != null)
+        {
+            SetStatus(coop.Owns(c) ? coop.Status : c.DisplayName + " is planned by " + coop.PartnerName + ".");
+            return;
+        }
         SetStatus(c.Role == CharacterRole.Sneak && vents
             ? "Sneak: the only one who fits through vents - just walk through them."
             : c.DisplayName + ": add actions with the buttons below.");
@@ -240,6 +262,8 @@ public class PlanningUI : MonoBehaviour
     {
         if (!Ready || clock.State != RunState.Planning) return;
         Vector2Int cell = map.WorldToDoc(Camera.main.ScreenToWorldPoint(screenPos));
+
+        if (Mode != PlanMode.None && !CanEditSelection) return;
 
         if (Mode == PlanMode.ChooseCell)
         {
@@ -404,32 +428,54 @@ public class PlanningUI : MonoBehaviour
 
     void AddWait(float seconds)
     {
+        if (!CanEditSelection) return;
         List<Command> plan = Selected.Plan;
+        if (coop != null && (plan.Count >= OnlineCrewPlan.MaxActions || (plan.Count > 0 && plan[plan.Count - 1] is WaitCommand last &&
+            last.Seconds + seconds > OnlineCrewPlan.MaxWaitSeconds))) return;
         if (plan.Count > 0 && plan[plan.Count - 1] is WaitCommand w)
             plan[plan.Count - 1] = new WaitCommand(w.Seconds + seconds); // one longer wait instead of many short ones
         else
             plan.Add(new WaitCommand(seconds));
         PlanChanged();
+        coop?.PublishPlan();
     }
 
     void AddCommand(Command cmd)
     {
+        if (!CanEditSelection || (coop != null && Selected.Plan.Count >= OnlineCrewPlan.MaxActions)) return;
         Selected.Plan.Add(cmd);
         bool placed = PlanLayout.PrepareAll(spawner.Characters, spawner.World);
         string problem = placed ? cmd.Problem : "That isn't possible from there.";
         if (problem != null) Selected.Plan.RemoveAt(Selected.Plan.Count - 1);
         PlanChanged();
         if (problem != null) SetStatus(problem);
+        else coop?.PublishPlan();
     }
 
     void Undo()
     {
+        if (!CanEditSelection) return;
         if (Selected.Plan.Count > 0) Selected.Plan.RemoveAt(Selected.Plan.Count - 1);
         SetMode(PlanMode.None);
         PlanChanged();
+        coop?.PublishPlan();
     }
 
     void Run()
+    {
+        if (coop != null)
+        {
+            SetMode(PlanMode.None);
+            coop.ToggleReady();
+            return;
+        }
+        StartOnlineRun();
+    }
+
+    public bool CanRunOnline() =>
+        PlanLayout.PrepareAll(spawner.Characters, spawner.World) && FirstProblem() == null;
+
+    public void StartOnlineRun()
     {
         ClosePanel();
         if (spawner.Session != null) spawner.Session.RecordAttempt();
@@ -480,7 +526,17 @@ public class PlanningUI : MonoBehaviour
 
     void HandleRunEnded(bool success, string reason)
     {
+        if (coop != null)
+        {
+            SetStatus("Waiting for the shared result...");
+            return;
+        }
         CloudProgress.RecordRun(spawner.Session, clock.RunTime, success, clock.AlarmRaised, reason);
+        ShowOnlineResult(success, reason);
+    }
+
+    public void ShowOnlineResult(bool success, string reason)
+    {
         if (success)
         {
             SetStatus("Heist complete!");
@@ -511,7 +567,7 @@ public class PlanningUI : MonoBehaviour
     {
         failWindow.SetActive(false);
         clock.ResetToPlanning();
-        SetStatus(defaultStatus);
+        SetStatus(coop != null ? coop.Status : defaultStatus);
     }
 
     // ------------------------------------------------------------------ per frame
@@ -523,10 +579,11 @@ public class PlanningUI : MonoBehaviour
 
         runButton.gameObject.SetActive(AllowRun);
         if (fitButton != null) fitButton.gameObject.SetActive(panZoom != null && panZoom.IsZoomed);
-        runButton.interactable = planning;
-        foreach (Button b in actionButtons.Values) b.interactable = planning;
+        runButton.interactable = planning && (coop == null || coop.CanToggleReady) && !CodeWindowOpen;
+        if (coop != null) runLabel.text = coop.ButtonText;
+        foreach (Button b in actionButtons.Values) b.interactable = CanEditSelection;
         if (actionButtons.TryGetValue("undo", out Button undo))
-            undo.interactable = planning && Selected != null && Selected.Plan.Count > 0;
+            undo.interactable = CanEditSelection && Selected.Plan.Count > 0;
 
         if (clock.State == RunState.Running && clock.AlarmRaised)
         {
@@ -549,6 +606,7 @@ public class PlanningUI : MonoBehaviour
         if (cameraFit != null && Screen.height > 0)
         {
             float top = UIKit.ScreenRect(topBarRect).height / Screen.height;
+            if (onlineBar != null) top += UIKit.ScreenRect(onlineBar.Rect).height / Screen.height;
             float bottom = PanelOpen ? UIKit.ScreenRect((RectTransform)panel.transform).height / Screen.height : ClosedPanelCover;
             cameraFit.SetCovered(top, bottom);
         }
@@ -800,6 +858,7 @@ public class PlanningUI : MonoBehaviour
         fitButton.gameObject.SetActive(false);
 
         runButton = UIKit.NewButton(trt, "RUN  >", Run, UIKit.Green, RunFontSize);
+        runLabel = runButton.GetComponentInChildren<Text>();
         UIKit.Place((RectTransform)runButton.transform, UIKit.MiddleRight, UIKit.MiddleRight, new Vector2(-Margin, 0), RunButtonSize);
 
         // Bottom panel: the selected character's timeline window.

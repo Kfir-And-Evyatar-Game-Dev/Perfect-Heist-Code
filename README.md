@@ -10,6 +10,7 @@
 | | |
 |---|---|
 | **לשחק בדפדפן** | **[kfir-and-evyatar.itch.io/perfect-heist-prototype](https://kfir-and-evyatar.itch.io/perfect-heist-prototype)** (גם בטלפון, לרוחב) |
+| **מטלה 9: משחק לשני שחקנים** | [לשחק באונליין ב־itch.io](https://kfir-and-evyatar.itch.io/perfect-heist-prototype), [ההסבר המלא](#מטלה-9-משחק-שיתופי-לשני-שחקנים) (בהמשך הקובץ), [הקוד בענף assignment-9-multiplayer](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Code/tree/assignment-9-multiplayer) |
 | **מטלה 8, חלק א': עיצוב דינמי** | [dynamic.md (במאגר העיצוב)](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Design/blob/main/dynamic.md) |
 | **מטלה 8, חלק ג': בדיקות עם שחקנים** | [Assignment-8-Part-C.pdf](Assignment-8-Part-C.pdf) |
 | **מטלה 7, חלק ב': שאלות לבדיקות המשחק** | [Assignment-7-Part-B.md](Assignment-7-Part-B.md) |
@@ -21,6 +22,69 @@
 | **תכנון הרמות של המשחק הזה** | [Level_Design.md: השוד המושלם](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Design/blob/main/Level_Design.md), עם מפות ותרשימים |
 | **הגרסה של מטלה 3 (רמת המדריך)** | [itch.io](https://kfir-and-evyatar.itch.io/perfect-heist-guide-level), [סרטון מהטלפון](https://youtu.be/fIYPyt7VN1s) |
 
+
+### מטלה 9: משחק שיתופי לשני שחקנים
+
+הוספנו למשחק מצב **שיתופי (co-op)** ברשת, בעזרת **Photon Fusion 2.1.4 (Shared Mode)**. שני שחקנים, כל אחד במחשב שלו, מחלקים ביניהם את הצוות, מתכננים יחד ומבצעים שוד אחד משותף. שניהם מנצחים או נכשלים יחד.
+
+**למה שיתופי?** הליבה של המשחק היא תיאום בין שודדים: אחד מכבה מצלמה בדיוק כשהשני עובר. כשכל שחקן מתכנן רק חלק מהצוות, התיאום הזה נעשה בין אנשים.
+
+**[לשחק ב־itch.io](https://kfir-and-evyatar.itch.io/perfect-heist-prototype)** · הקוד בענף [`assignment-9-multiplayer`](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Code/tree/assignment-9-multiplayer), נפרד מהמשחק לשחקן יחיד שב־`main`.
+
+#### איך מתחילים משחק
+
+1. שני השחקנים פותחים את המשחק ולוחצים **Online co-op** במסך הבית. אין צורך בחשבון.
+2. שניהם בוחרים **אותו שלב**. לכל שלב יש חדרים משלו, וקוד של חדר אחד לא פותח חדר בשלב אחר.
+3. שחקן אחד לוחץ **Create room** ושולח לשני את הקוד בן 8 התווים.
+
+![פתיחת חדר וקבלת קוד](Docs/screenshots/online-room.png)
+
+#### איך מצטרפים
+
+השחקן השני בוחר את אותו שלב, מקליד את הקוד ולוחץ **Join room**. קוד שגוי או קוד של שלב אחר מציג הסבר, וחדר מלא לא מקבל שחקן שלישי.
+
+![הצטרפות עם קוד](Docs/screenshots/online-join.png)
+
+#### מה עושים יחד
+
+**בחירת הצוות.** כל דמות שייכת לשחקן אחד, והבחירה מופיעה מיד אצל השני. כששניהם לוחצים **Ready** נכנסים לתכנון.
+
+| שלב | גודל הצוות | חלוקה |
+|---|---|---|
+| Jewelry Store | 2 | דמות אחת לכל שחקן |
+| Museum | 3 | שתיים למי שבוחר דמות שנייה ראשון, אחת לשני |
+| Bank | 4 | שתי דמויות לכל שחקן |
+
+![בחירת הצוות המשותפת](Docs/screenshots/online-crew.png)
+
+**התכנון.** כל שחקן נותן פקודות לדמויות שלו בלבד, ורואה את התוכנית של השותף מתעדכנת. הפס העליון מציג את השודדים שלך, את הסטטוס שלך ואת הסטטוס של השותף. לחיצה על **READY** מודיעה שסיימת, ו־**CANCEL** מחזיר לתכנון כל עוד השותף לא מוכן.
+
+![התכנון המשותף וסטטוס השחקנים](Docs/screenshots/online-planning.png)
+
+**הפריצה.** כששניהם מוכנים, השוד מתחיל בשני המחשבים יחד ושניהם מקבלים אותה תוצאה. אחרי כישלון חוזרים לתכנון באותו חדר. אם שחקן מתנתק, השני מקבל הודעה.
+
+![הפריצה המשותפת](Docs/screenshots/online-run.png)
+
+#### איך זה עובד
+
+| קובץ | תפקיד |
+|---|---|
+| `OnlineHeistRoom.cs` | פתיחת חדר והצטרפות אליו ב־Fusion |
+| `OnlineCrewSelection.cs`, `CrewShare.cs` | חלוקת הדמויות וחוקי החלוקה |
+| `HeistCoop.cs` | שיתוף התוכניות, המוכנות, זמן ההתחלה והתוצאה |
+| `OnlineCrewPlan.cs` | הפיכת תוכנית להודעה, ובדיקה של כל הודעה שמתקבלת |
+| `OnlineStatusBar.cs`, `HeistMenu.cs` | פס הסטטוס, והעיצוב המשותף למסך הבית ולמסך האונליין |
+| `WindowsPhotonWebSocket.cs` | החיבור המאובטח ל־Photon בגרסת Windows |
+
+- **שולחים תוכניות, לא תנועה.** שעון ההרצה של המשחק דטרמיניסטי: אותה תוכנית נותנת תמיד אותה תוצאה. לכן מספיק להעביר את הפקודות (ב־`SendReliableDataToPlayer`), וכל מחשב מריץ את השוד בעצמו.
+- **מארח אחד מחליט.** השחקן שהוא ה־Shared Mode Master Client מאשר את בחירת הצוות, קובע את ה־Tick שבו שני הצדדים מתחילים, ושולח את התוצאה הסופית.
+- **מגבלה ידועה:** תוצאות של משחק אונליין לא נשמרות בחשבון הענן ממטלה 8.
+
+#### הרצה מהקוד
+
+1. מורידים את [Photon Fusion 2.1.4](https://doc.photonengine.com/fusion/v2/getting-started/sdk-download) ומייבאים אותו לפרויקט. ה־SDK לא נמצא ב־git.
+2. מדביקים Fusion App ID ב־**Tools → Fusion → Fusion Hub → Welcome**. שני השחקנים צריכים אותו App ID.
+3. בונים דרך **Tools → Perfect Heist → Build Online Co-op**, ל־WebGL או ל־Windows.
 
 ### מטלה 8, חלק ב׳ — התחברות ושמירה בענן
 
@@ -265,6 +329,7 @@
 | `GuideOverlay.cs`, `GuideRunner.cs` | מערכת ההדרכה: החשכה, הילה, חץ, בועת טקסט, וחסימת לחיצות מחוץ להילה |
 | `MainMenuScreen.cs`, `TeamSelectScreen.cs`, `WinScreen.cs` | המסכים. הממשק נבנה בקוד, ונוצר אוטומטית עם `ScreenBootstrap.cs` |
 | `UIKit.cs`, `CharacterCatalog.cs` | עזרים לבניית ממשק, ונתוני הדמויות |
+| `OnlineHeistRoom.cs`, `HeistCoop.cs` ועוד | המשחק לשני שחקנים. הטבלה המלאה: [מטלה 9](#מטלה-9-משחק-שיתופי-לשני-שחקנים) |
 
 ---
 

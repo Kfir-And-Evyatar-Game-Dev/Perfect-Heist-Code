@@ -4,6 +4,8 @@ using UnityEngine;
 /// <summary>Unit tests for the zoom and pan math of the planning camera (CameraMath).</summary>
 public class CameraMathTests
 {
+    const float Tolerance = 1e-5f;
+
     static readonly Vector2 Map = new Vector2(19f, 13f);
 
     [Test]
@@ -49,12 +51,12 @@ public class CameraMathTests
         // A point 4 cells right of the centre. Zooming 1x -> 2x halves its distance on screen,
         // so the view must move 2 cells toward it to keep it under the mouse.
         Vector2 pan = CameraMath.PanAfterZoom(Vector2.zero, new Vector2(4f, 0f), 1f, 2f);
-        Assert.AreEqual(2f, pan.x, 1e-5f);
-        Assert.AreEqual(0f, pan.y, 1e-5f);
+        Assert.AreEqual(2f, pan.x, Tolerance);
+        Assert.AreEqual(0f, pan.y, Tolerance);
 
         // After the zoom the point is 4 * (1/2) = 2 cells from the new centre (at x = 2): it's at x = 4 again.
         float pointAfter = pan.x + 4f * (1f / 2f);
-        Assert.AreEqual(4f, pointAfter, 1e-5f);
+        Assert.AreEqual(4f, pointAfter, Tolerance);
     }
 
     [Test]
@@ -63,8 +65,8 @@ public class CameraMathTests
         Vector2 zoomedIn = CameraMath.PanAfterZoom(Vector2.zero, new Vector2(4f, 2f), 1f, 2f);
         // The same screen point is now half as far from the centre in world units.
         Vector2 back = CameraMath.PanAfterZoom(zoomedIn, new Vector2(2f, 1f), 2f, 1f);
-        Assert.AreEqual(0f, back.x, 1e-5f);
-        Assert.AreEqual(0f, back.y, 1e-5f);
+        Assert.AreEqual(0f, back.x, Tolerance);
+        Assert.AreEqual(0f, back.y, Tolerance);
     }
 
     [Test]

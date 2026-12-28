@@ -6,7 +6,9 @@
         "UnityEngine.UI",
         "Unity.Services.Core",
         "Unity.Services.Authentication",
-        "Unity.Services.CloudSave"
+        "Unity.Services.CloudSave",
+        "Photon.Realtime",
+        "Fusion.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

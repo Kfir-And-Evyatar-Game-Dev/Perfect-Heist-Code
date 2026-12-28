@@ -8,6 +8,13 @@ using UnityEngine.UI;
 
 public class AssignmentSixTests
 {
+    const float GuideDemoSeconds = 30f;          // the guide plays its demo before the next step
+    const int SmallestCrew = 2;                  // the first heist; every next heist needs one more
+    // Guard 3 of the Bank: a moment on his way, and the storage room where he stands at both moments.
+    const float OnTheWay = 10f, StillThere = 16f;
+    static readonly Vector2 StorageFromStart = new Vector2(-2f, -8f);
+    const float PositionTolerance = 0.01f;
+
     [UnityTest]
     public IEnumerator OpeningPresentsStoryAndHighlightsTheFirstCrewAction()
     {
@@ -46,7 +53,7 @@ public class AssignmentSixTests
         Assert.AreEqual("Tutorial", SceneManager.GetActiveScene().name);
         Assert.IsTrue(VisibleText("This is the heist map"));
         Click("Show me");
-        yield return new WaitForSecondsRealtime(30f);
+        yield return new WaitForSecondsRealtime(GuideDemoSeconds);
         Assert.IsTrue(VisibleText("This is the diamond"));
         LogAssert.NoUnexpectedReceived();
     }
@@ -70,7 +77,7 @@ public class AssignmentSixTests
             Click(titles[i]);
             yield return null;
             yield return null;
-            for (int member = 0; member < i + 2; member++)
+            for (int member = 0; member < i + SmallestCrew; member++)
             {
                 Click(crew[member]);
                 Click("Add to crew");
@@ -96,13 +103,13 @@ public class AssignmentSixTests
         Transform guard = GameObject.Find("Guard G3").transform;
         var previewTime = clock.GetType().GetProperty("PreviewTime");
         Vector3 start = guard.position;
-        previewTime.SetValue(clock, 10f);
+        previewTime.SetValue(clock, OnTheWay);
         yield return new WaitForFixedUpdate();
         yield return null;
         Vector3 storage = guard.position;
-        Assert.That(storage.x, Is.EqualTo(start.x - 2f).Within(0.01f));
-        Assert.That(storage.y, Is.EqualTo(start.y - 8f).Within(0.01f));
-        previewTime.SetValue(clock, 16f);
+        Assert.That(storage.x, Is.EqualTo(start.x + StorageFromStart.x).Within(PositionTolerance));
+        Assert.That(storage.y, Is.EqualTo(start.y + StorageFromStart.y).Within(PositionTolerance));
+        previewTime.SetValue(clock, StillThere);
         yield return new WaitForFixedUpdate();
         yield return null;
         Assert.AreEqual(storage, guard.position);

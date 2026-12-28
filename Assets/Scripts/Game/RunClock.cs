@@ -291,6 +291,13 @@ public class RunClock : MonoBehaviour
         else End(false, "The plan ended before everyone got into the getaway van.");
     }
 
+    public void CompleteOnlineRun(float time, bool alarm)
+    {
+        State = RunState.Ended;
+        RunTime = time;
+        AlarmRaised = alarm;
+    }
+
     void End(bool success, string reason)
     {
         State = RunState.Ended;

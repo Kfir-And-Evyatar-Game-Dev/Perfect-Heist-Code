@@ -8,11 +8,16 @@ using UnityEngine.TestTools;
 /// <summary>Live integration check. Run explicitly against the configured Unity Cloud project.</summary>
 public class CloudAccountTests
 {
+    // Random parts long enough to be unique, short enough for the account rules.
+    const int RandomNameLength = 12, RandomPasswordLength = 14;
+    const float FailedRunSeconds = 12.5f, WonRunSeconds = 18.5f;
+    const float RequestTimeout = 90f;
+
     [UnityTest, Explicit]
     public IEnumerator RegisterSaveSignOutAndRestore()
     {
-        string username = "test_" + Guid.NewGuid().ToString("N").Substring(0, 12);
-        string password = "Test!" + Guid.NewGuid().ToString("N").Substring(0, 14);
+        string username = "test_" + Guid.NewGuid().ToString("N").Substring(0, RandomNameLength);
+        string password = "Test!" + Guid.NewGuid().ToString("N").Substring(0, RandomPasswordLength);
         Task login = CloudProgress.Login(username, password, true);
         yield return Wait(login);
         Assert.IsTrue(CloudProgress.Ready);
@@ -22,9 +27,9 @@ public class CloudAccountTests
         var session = ScriptableObject.CreateInstance<HeistSession>();
         session.ChooseLevel(LevelInfo.Tutorial);
         session.RecordAttempt();
-        CloudProgress.RecordRun(session, 12.5f, false, true, "Cloud integration test: failed attempt");
+        CloudProgress.RecordRun(session, FailedRunSeconds, false, true, "Cloud integration test: failed attempt");
         session.RecordAttempt();
-        CloudProgress.RecordRun(session, 18.5f, true, false, "Cloud integration test: successful attempt");
+        CloudProgress.RecordRun(session, WonRunSeconds, true, false, "Cloud integration test: successful attempt");
         yield return Wait(CloudProgress.Flush());
         Assert.AreEqual("Cloud saved and verified", CloudProgress.Status);
         Assert.IsTrue(CloudProgress.TutorialCompleted);
@@ -41,7 +46,7 @@ public class CloudAccountTests
 
     static IEnumerator Wait(Task task)
     {
-        float deadline = Time.realtimeSinceStartup + 90f;
+        float deadline = Time.realtimeSinceStartup + RequestTimeout;
         while (!task.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
         Assert.IsTrue(task.IsCompleted, "Cloud request timed out.");
         if (task.IsFaulted) Assert.Fail(task.Exception.ToString());

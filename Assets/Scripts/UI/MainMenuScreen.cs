@@ -8,20 +8,14 @@ using UnityEngine.UI;
 public class MainMenuScreen : MonoBehaviour
 {
     // Layout, in pixels at the 1920x1080 reference resolution.
-    const int TitleFontSize = 120, TaglineFontSize = 42, ChooseFontSize = 40, StoryFontSize = 30, CreditFontSize = 28, BannerFontSize = 34;
-    const float TitleY = -60f, TaglineY = -210f, ChooseY = -310f, LevelRowY = -110f, CreditY = 30f, BannerY = 90f;
-    const float WideText = 1600f;
-    static readonly Vector2 TitleSize = new Vector2(WideText, 150f), LineSize = new Vector2(WideText, 60f);
-    static readonly Vector2 LevelRowSize = new Vector2(1700f, 460f), CreditSize = new Vector2(1200f, 40f), BannerSize = new Vector2(1700f, 50f);
-    const float LevelSpacing = 40f;
+    const int StoryFontSize = 30, CreditFontSize = 28, BannerFontSize = 34;
+    const float CreditY = 30f, BannerY = 90f;
+    static readonly Vector2 CreditSize = new Vector2(1200f, 40f), BannerSize = new Vector2(1700f, 50f);
     const float StoryEdge = 30f;
     static readonly Vector2 StoryButtonSize = new Vector2(180f, 70f);
-
-    // Level cards.
-    const float ArtTop = 40f, LevelNameY = -240f, LevelSubtitleY = -305f, BadgeBottom = 26f;
-    static readonly Vector2 ArtSize = new Vector2(200f, 180f), LevelNameSize = new Vector2(380f, 60f), LevelSubtitleSize = new Vector2(340f, 80f);
-    static readonly Vector2 BadgeSize = new Vector2(320f, 56f);
-    const int LevelNameFontSize = 44, LevelSubtitleFontSize = 28, BadgeFontSize = 28;
+    const int OnlineFontSize = 28;
+    const float OnlineX = 225f;                // right of the Story button
+    static readonly Vector2 OnlineButtonSize = new Vector2(250f, 70f);
 
     // Cloud account corner (top right).
     const int CloudStatusFontSize = 25, AccountButtonFontSize = 28;
@@ -45,32 +39,18 @@ public class MainMenuScreen : MonoBehaviour
         Image bg = UIKit.NewImage("Background", canvas, UIKit.Background);
         UIKit.Stretch(bg.rectTransform);
 
-        Text title = UIKit.NewText(canvas, "PERFECT HEIST", TitleFontSize, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        UIKit.Place(title.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, TitleY), TitleSize);
-
-        Text sub = UIKit.NewText(canvas, "Plan it.  Run it.  Get away clean.", TaglineFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
-        UIKit.Place(sub.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, TaglineY), LineSize);
-
-        Text choose = UIKit.NewText(canvas, "Choose a heist", ChooseFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        UIKit.Place(choose.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, ChooseY), LineSize);
-
-        RectTransform row = UIKit.NewRect("Heists", canvas);
-        UIKit.Place(row, UIKit.Middle, UIKit.Middle, new Vector2(0, LevelRowY), LevelRowSize);
-        var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = LevelSpacing;
-        layout.childAlignment = TextAnchor.MiddleCenter;
-        layout.childControlWidth = layout.childControlHeight = true;
-        layout.childForceExpandWidth = layout.childForceExpandHeight = true;
-
-        Sprite diamond = Resources.Load<Sprite>("Portraits/Diamond");
-        foreach (LevelInfo level in LevelInfo.All)
-        {
-            BuildCard(row, level, diamond);
-        }
+        HeistMenu.BuildTitles(canvas, "PERFECT HEIST", "Plan it.  Run it.  Get away clean.");
+        HeistMenu.BuildCards(canvas, LevelInfo.All, ChooseLevel);
 
         // Plays the opening story again.
         Button story = UIKit.NewButton(canvas, "Story", PlayOpening, UIKit.ButtonColor, StoryFontSize);
         UIKit.Place((RectTransform)story.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(StoryEdge, -StoryEdge), StoryButtonSize);
+
+        Button online = UIKit.NewButton(canvas, "Online co-op", () =>
+            new GameObject("Online Heist Room").AddComponent<OnlineHeistRoom>().Open(canvas, Session),
+            UIKit.ButtonColor, OnlineFontSize);
+        UIKit.Place((RectTransform)online.transform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(OnlineX, -StoryEdge), OnlineButtonSize);
 
         Text credit = UIKit.NewText(canvas, "Kfir Nizri & Evyatar Aharon", CreditFontSize, TextAnchor.MiddleCenter, UIKit.Muted);
         UIKit.Place(credit.rectTransform, UIKit.BottomCenter, UIKit.BottomCenter, new Vector2(0, CreditY), CreditSize);
@@ -89,10 +69,12 @@ public class MainMenuScreen : MonoBehaviour
             UIKit.Place((RectTransform)logout.transform, TopRight, TopRight, new Vector2(-CornerMargin, -CornerMargin), SignOutSize);
             _ = CloudProgress.Flush();
         }
+#if !ONLINE_HEIST_BUILD
         else if (!Application.isEditor)
         {
             new GameObject("Account screen").AddComponent<CloudAccountScreen>().Build(canvas);
         }
+#endif
         else
         {
             Button account = UIKit.NewButton(canvas, "Cloud account", () =>
@@ -125,44 +107,6 @@ public class MainMenuScreen : MonoBehaviour
     }
 
     void OnDestroy() => LiveConfigLoader.Loaded -= ShowLiveEvent;
-
-    void BuildCard(Transform parent, LevelInfo level, Sprite icon)
-    {
-        Image card = UIKit.NewImage(level.title, parent, UIKit.Card);
-        RectTransform rt = card.rectTransform;
-
-        Image art = UIKit.NewSprite("Icon", rt, icon, Color.white);
-        UIKit.Place(art.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, -ArtTop), ArtSize);
-
-        Text name = UIKit.NewText(rt, level.title, LevelNameFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        UIKit.Place(name.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, LevelNameY), LevelNameSize);
-
-        Text sub = UIKit.NewText(rt, level.subtitle, LevelSubtitleFontSize, TextAnchor.UpperCenter, UIKit.Muted);
-        UIKit.Place(sub.rectTransform, UIKit.TopCenter, UIKit.TopCenter, new Vector2(0, LevelSubtitleY), LevelSubtitleSize);
-
-        if (level.isTutorial)
-        {
-            bool done = PlayerProgress.TutorialCompleted;
-            BuildBadge(rt, done ? "COMPLETED" : "START HERE", done);
-        }
-        else if (CloudProgress.ResultOf(level) is CloudProgress.LevelResult result)
-        {
-            // What this account reached here before, also after signing out and in again.
-            bool won = result.BestStars > 0;
-            BuildBadge(rt, won ? $"BEST: {result.BestStars} OF {StarRating.QuietStars} STARS" : $"TRIES: {result.Runs}", won);
-        }
-
-        var button = card.gameObject.AddComponent<Button>();
-        button.onClick.AddListener(() => ChooseLevel(level));
-    }
-
-    static void BuildBadge(RectTransform card, string label, bool done)
-    {
-        Image background = UIKit.NewImage("Badge", card, done ? UIKit.Green : UIKit.ButtonColor);
-        background.raycastTarget = false;
-        UIKit.Place(background.rectTransform, UIKit.BottomCenter, UIKit.BottomCenter, new Vector2(0, BadgeBottom), BadgeSize);
-        UIKit.NewText(background.rectTransform, label, BadgeFontSize, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-    }
 
     void ChooseLevel(LevelInfo level)
     {

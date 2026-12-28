@@ -5,6 +5,9 @@ using UnityEngine;
 
 public abstract class HeistRoutes
 {
+    // The plans below are solutions of the maps: their cells and waits are the data of each route.
+    const int CorridorCameraRounds = 6;   // enough to keep the cameras off until the Sneak is back
+
     protected LevelSpawner spawner;
     /// <summary>Where the van stands: the routes end there. A placement study may move it.</summary>
     protected Vector2Int Van = new Vector2Int(18, 12);
@@ -121,7 +124,7 @@ public abstract class HeistRoutes
         // The Hacker waits at the van and keeps the corridor cameras off, five seconds at a time.
         var steps = new List<Command> { new MoveCommand(Van), new WaitCommand(2.9f) };
         SecurityCamera[] corridor = { CameraAt(C(17, 3)), CameraAt(C(14, 5)) };
-        for (int round = 0; round < 6; round++)
+        for (int round = 0; round < CorridorCameraRounds; round++)
         {
             if (round > 0) steps.Add(new WaitCommand(spawner.CameraOffSeconds));
             foreach (SecurityCamera cam in corridor) steps.Add(new DisableCameraCommand(cam, spawner.CameraOffSeconds));

@@ -4,6 +4,8 @@ using UnityEngine;
 /// <summary>Unit tests for picking the walking picture and for the guard's turn (WalkMath).</summary>
 public class WalkMathTests
 {
+    const float Tolerance = 1e-4f;
+
     [Test]
     public void ViewFor_WalkingDownTheMap_ShowsFront()
     {
@@ -28,8 +30,8 @@ public class WalkMathTests
     public void Turn_HalfWayThroughAHalfTurn_LooksSideways()
     {
         Vector2 mid = WalkMath.Turn(new Vector2(0f, 1f), new Vector2(0f, -1f), 0.5f);
-        Assert.AreEqual(1f, Mathf.Abs(mid.x), 1e-4f);
-        Assert.AreEqual(0f, mid.y, 1e-4f);
+        Assert.AreEqual(1f, Mathf.Abs(mid.x), Tolerance);
+        Assert.AreEqual(0f, mid.y, Tolerance);
         Assert.AreEqual(FacingView.Side, WalkMath.ViewFor(mid, out _));
     }
 
@@ -38,10 +40,10 @@ public class WalkMathTests
     {
         Vector2 from = new Vector2(1f, 0f), to = new Vector2(0f, 1f);
         Vector2 start = WalkMath.Turn(from, to, 0f), end = WalkMath.Turn(from, to, 1f);
-        Assert.AreEqual(from.x, start.x, 1e-4f);
-        Assert.AreEqual(from.y, start.y, 1e-4f);
-        Assert.AreEqual(to.x, end.x, 1e-4f);
-        Assert.AreEqual(to.y, end.y, 1e-4f);
+        Assert.AreEqual(from.x, start.x, Tolerance);
+        Assert.AreEqual(from.y, start.y, Tolerance);
+        Assert.AreEqual(to.x, end.x, Tolerance);
+        Assert.AreEqual(to.y, end.y, Tolerance);
     }
 
     [Test]

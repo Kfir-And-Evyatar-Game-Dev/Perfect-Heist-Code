@@ -12,6 +12,17 @@ public class PlaytestBotTests : HeistRoutes
 {
     enum Study { Camera, Safe, Distraction, Escape, Deadline }
 
+    // Indexes in LevelInfo.All.
+    const int TutorialLevel = 0, JewelryLevel = 1, MuseumLevel = 2, BankLevel = 3;
+    const float TestTimeScale = 16f;
+    const float UiTimeout = 10f, RunTimeout = 45f;   // real seconds
+    const float SampleStep = 0.05f;                  // seconds between checks along a walk
+    // What the fixed-wait bot waits, in seconds, and the smallest wait of the tutorial's Sneak.
+    const float FixedCameraWait = 3f, FixedDistractionWait = 2f, SneakWait = 6f;
+    const float CameraOffLead = 0.25f;               // the camera goes off this long before the Sneak enters its view
+    const int SneakCrossingStep = 2;                 // the step of the tutorial's Sneak that crosses the camera's view
+    const float LateAlarmLead = 5f;                  // the late alarm comes this long before the plan ends
+
     abstract class Bot
     {
         public abstract float Schedule(float fixedWait, float coordinatedWait);
@@ -29,24 +40,24 @@ public class PlaytestBotTests : HeistRoutes
         public override float Schedule(float fixedWait, float coordinatedWait) => Mathf.Max(0, coordinatedWait);
     }
 
-    [UnityTest] public IEnumerator TutorialCamera() => Sweep(Study.Camera, 0, new[]{6,8,10}, 4);
-    [UnityTest] public IEnumerator JewelrySafe() => Sweep(Study.Safe, 1, new[]{8,10,12}, 3);
-    [UnityTest] public IEnumerator MuseumDistraction() => Sweep(Study.Distraction, 2, new[]{3,5,7}, 4);
-    [UnityTest] public IEnumerator MuseumEscape() => Sweep(Study.Escape, 2, new[]{6,8,10}, 2);
-    [UnityTest] public IEnumerator BankDeadline() => Sweep(Study.Deadline, 3, new[]{50,55,60}, 2);
+    [UnityTest] public IEnumerator TutorialCamera() => Sweep(Study.Camera, TutorialLevel, new[]{6,8,10}, 4);
+    [UnityTest] public IEnumerator JewelrySafe() => Sweep(Study.Safe, JewelryLevel, new[]{8,10,12}, 3);
+    [UnityTest] public IEnumerator MuseumDistraction() => Sweep(Study.Distraction, MuseumLevel, new[]{3,5,7}, 4);
+    [UnityTest] public IEnumerator MuseumEscape() => Sweep(Study.Escape, MuseumLevel, new[]{6,8,10}, 2);
+    [UnityTest] public IEnumerator BankDeadline() => Sweep(Study.Deadline, BankLevel, new[]{50,55,60}, 2);
 
     IEnumerator Sweep(Study study, int levelIndex, int[] values, int cases)
     {
         var session = Resources.Load<HeistSession>(HeistSession.ResourcePath);
         var level = LevelInfo.All[levelIndex];
-        var crew = levelIndex == 0 ? new[]{CharacterRole.Hacker, CharacterRole.Sneak} :
-                   levelIndex == 1 ? new[]{CharacterRole.Technician, CharacterRole.Sneak} :
-                   levelIndex == 2 ? new[]{CharacterRole.Impostor, CharacterRole.Burglar, CharacterRole.Hacker} :
+        var crew = levelIndex == TutorialLevel ? new[]{CharacterRole.Hacker, CharacterRole.Sneak} :
+                   levelIndex == JewelryLevel ? new[]{CharacterRole.Technician, CharacterRole.Sneak} :
+                   levelIndex == MuseumLevel ? new[]{CharacterRole.Impostor, CharacterRole.Burglar, CharacterRole.Hacker} :
                                      new[]{CharacterRole.Impostor, CharacterRole.Sneak, CharacterRole.Technician, CharacterRole.Hacker};
         float oldScale = Time.timeScale;
         try
         {
-            Time.timeScale = 16;
+            Time.timeScale = TestTimeScale;
             foreach (int value in values)
             foreach (Bot bot in new Bot[]{new FixedWaitBot(), new CoordinatedBot()})
             for (int variant = 0; variant < cases; variant++)
@@ -61,7 +72,7 @@ public class PlaytestBotTests : HeistRoutes
                 {
                     // The guide clears demo commands once the planning screen becomes ready.
                     var ui = UnityEngine.Object.FindFirstObjectByType<PlanningUI>();
-                    float deadline = Time.realtimeSinceStartup + 10;
+                    float deadline = Time.realtimeSinceStartup + UiTimeout;
                     while (!ui.Ready && Time.realtimeSinceStartup < deadline) yield return null;
                     Assert.IsTrue(ui.Ready, "Tutorial planning UI did not initialize");
                     yield return null;
@@ -92,7 +103,7 @@ public class PlaytestBotTests : HeistRoutes
         {
             spawner.ApplyDemoPlan();
             var sneak = Crew(CharacterRole.Sneak);
-            sneak.Plan[1] = new WaitCommand(6 + variant);
+            sneak.Plan[1] = new WaitCommand(SneakWait + variant);
             Prepare();
             // Switch the camera off just before the Sneak enters its visible radius.
             var camera = spawner.Cameras[0];
@@ -102,10 +113,10 @@ public class PlaytestBotTests : HeistRoutes
                 Vector2 position = sneak.PositionAt(entry);
                 if (Vector2.Distance(position, camera.Cell) < camera.Radius &&
                     spawner.Map.HasLineOfSight(camera.Cell, position)) break;
-                entry += 0.05f;
+                entry += SampleStep;
             }
             Assert.Less(entry, sneak.PlanEndTime, "Route must cross the camera's view");
-            Crew(CharacterRole.Hacker).Plan[0] = new WaitCommand(bot.Schedule(3, entry - 0.25f));
+            Crew(CharacterRole.Hacker).Plan[0] = new WaitCommand(bot.Schedule(FixedCameraWait, entry - CameraOffLead));
         }
         else if (study == Study.Safe || study == Study.Deadline)
         {
@@ -129,14 +140,14 @@ public class PlaytestBotTests : HeistRoutes
             MoveCommand walk = burglar.Plan.OfType<MoveCommand>().First();
             float approach = 0, closest = float.PositiveInfinity;
             Vector2 guardCell = talk.Guard.PositionAt(talk.StartTime);
-            for (float t = 0; t <= walk.Duration; t += 0.05f)
+            for (float t = 0; t <= walk.Duration; t += SampleStep)
             {
                 float distance = Vector2.Distance(walk.PositionAt(t), guardCell);
                 if (distance >= closest) continue;
                 closest = distance;
                 approach = t;
             }
-            burglar.Plan[0] = new WaitCommand(bot.Schedule(2, talk.StartTime + talk.Duration / 2 - approach)
+            burglar.Plan[0] = new WaitCommand(bot.Schedule(FixedDistractionWait, talk.StartTime + talk.Duration * Numbers.Half - approach)
                 + (study == Study.Distraction ? variant : 0));
         }
         Prepare();
@@ -157,14 +168,14 @@ public class PlaytestBotTests : HeistRoutes
         clock.OnRunEnded += (success, why) => { ended = true; won = success; end = clock.RunTime; reason = why; };
         Character subject = study == Study.Distraction || study == Study.Escape ? Crew(CharacterRole.Burglar) : Crew(CharacterRole.Sneak);
         float crossing = study == Study.Distraction ? subject.Plan.OfType<MoveCommand>().First().EndTime :
-                         study == Study.Camera ? subject.Plan[2].EndTime : -1;
+                         study == Study.Camera ? subject.Plan[SneakCrossingStep].EndTime : -1;
         // Controlled alarm at the same points of progression, using the clock's normal detection API.
         float trigger = study != Study.Escape ? float.PositiveInfinity :
                         variant == 0 ? subject.Plan.OfType<OpenDoorCommand>().First().StartTime :
-                        subject.PlanEndTime - 5;
+                        subject.PlanEndTime - LateAlarmLead;
         bool triggered = false;
         clock.StartRun();
-        float timeout = Time.realtimeSinceStartup + 45;
+        float timeout = Time.realtimeSinceStartup + RunTimeout;
         var tick = new WaitForFixedUpdate();
         while (!ended && Time.realtimeSinceStartup < timeout)
         {

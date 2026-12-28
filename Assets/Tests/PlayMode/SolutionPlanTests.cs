@@ -17,6 +17,8 @@ using UnityEngine.UI;
 public class SolutionPlanTests : HeistRoutes
 {
     const float RunTimeout = 120f;   // real seconds
+    const int SceneStartFrames = 5;    // until the level is built and ready
+    const int TimelineSeconds = 40;    // how much of the guards' walk a failure message lists
     const float TestTimeScale = 4f;  // the run is deterministic, so it may play faster
 
     bool ended, success, alarm;
@@ -63,7 +65,7 @@ public class SolutionPlanTests : HeistRoutes
             yield return null;
         }
         Click("Start planning  >");
-        for (int i = 0; i < 5; i++) yield return null;
+        for (int i = 0; i < SceneStartFrames; i++) yield return null;
 
         ended = success = alarm = false;
         endMessage = null;
@@ -110,7 +112,7 @@ public class SolutionPlanTests : HeistRoutes
         foreach (Guard g in spawner.Guards)
         {
             sb.Append(g.name).Append(" by second:");
-            for (int s = 0; s <= 40; s++)
+            for (int s = 0; s <= TimelineSeconds; s++)
             {
                 Vector2 p = g.PositionAt(s);
                 sb.Append($" {s}:({p.x:0.#},{p.y:0.#})");
