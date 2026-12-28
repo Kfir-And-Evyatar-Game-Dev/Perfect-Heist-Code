@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **לשחק בדפדפן** | **[kfir-and-evyatar.itch.io/perfect-heist-prototype](https://kfir-and-evyatar.itch.io/perfect-heist-prototype)** (גם בטלפון, לרוחב) |
-| **מטלה 9: משחק לשני שחקנים** | [לשחק באונליין ב־itch.io](https://kfir-and-evyatar.itch.io/perfect-heist-prototype), [ההסבר המלא](#מטלה-9-משחק-שיתופי-לשני-שחקנים) (בהמשך הקובץ), [הקוד בענף assignment-9-multiplayer](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Code/tree/assignment-9-multiplayer) |
+| **מטלה 9: משחק לשני שחקנים** | [לשחק באונליין ב־itch.io](https://kfir-and-evyatar.itch.io/perfect-heist-online), [ההסבר המלא](#מטלה-9-משחק-שיתופי-לשני-שחקנים) (בהמשך הקובץ), [הקוד בענף assignment-9-multiplayer](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Code/tree/assignment-9-multiplayer) |
 | **מטלה 8, חלק א': עיצוב דינמי** | [dynamic.md (במאגר העיצוב)](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Design/blob/main/dynamic.md) |
 | **מטלה 8, חלק ג': בדיקות עם שחקנים** | [Assignment-8-Part-C.pdf](Assignment-8-Part-C.pdf) |
 | **מטלה 7, חלק ב': שאלות לבדיקות המשחק** | [Assignment-7-Part-B.md](Assignment-7-Part-B.md) |
@@ -29,7 +29,7 @@
 
 **למה שיתופי?** הליבה של המשחק היא תיאום בין שודדים: אחד מכבה מצלמה בדיוק כשהשני עובר. כשכל שחקן מתכנן רק חלק מהצוות, התיאום הזה נעשה בין אנשים.
 
-**[לשחק ב־itch.io](https://kfir-and-evyatar.itch.io/perfect-heist-prototype)** · הקוד בענף [`assignment-9-multiplayer`](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Code/tree/assignment-9-multiplayer), נפרד מהמשחק לשחקן יחיד שב־`main`.
+**[לשחק ב־itch.io](https://kfir-and-evyatar.itch.io/perfect-heist-online)** · הקוד בענף [`assignment-9-multiplayer`](https://github.com/Kfir-And-Evyatar-Game-Dev/Perfect-Heist-Code/tree/assignment-9-multiplayer), נפרד מהמשחק לשחקן יחיד שב־`main`.
 
 #### איך מתחילים משחק
 
