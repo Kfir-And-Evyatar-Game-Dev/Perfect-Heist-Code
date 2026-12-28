@@ -8,7 +8,10 @@ using Microsoft.Win32.SafeHandles;
 using Photon.Client;
 
 
-/// <summary>Uses the Windows TLS and certificate store for Photon's WSS connection.</summary>
+/// <summary>
+/// Uses the Windows TLS and certificate store for Photon's WSS connection.
+/// Photon's built-in socket fails in Unity on Windows: Mono's certificate check throws "Chain instance is empty".
+/// </summary>
 [UnityEngine.Scripting.Preserve]
 public sealed class WindowsPhotonWebSocket : PhotonSocket
 {
