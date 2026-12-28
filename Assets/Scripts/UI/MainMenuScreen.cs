@@ -65,8 +65,8 @@ public class MainMenuScreen : MonoBehaviour
         Button story = UIKit.NewButton(canvas, "Story", PlayOpening, UIKit.ButtonColor, StoryFontSize);
         UIKit.Place((RectTransform)story.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(StoryEdge, -StoryEdge), StoryButtonSize);
 
-        Button online = UIKit.NewButton(canvas, "Museum Online", () =>
-            new GameObject("Museum Online Room").AddComponent<MuseumOnlineRoom>().Open(canvas, Session),
+        Button online = UIKit.NewButton(canvas, "Online co-op", () =>
+            new GameObject("Online Heist Room").AddComponent<OnlineHeistRoom>().Open(canvas, Session),
             UIKit.ButtonColor, 28);
         UIKit.Place((RectTransform)online.transform, new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(225, -StoryEdge), new Vector2(250, 70));
@@ -88,7 +88,7 @@ public class MainMenuScreen : MonoBehaviour
             UIKit.Place((RectTransform)logout.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -30), new Vector2(180, 65));
             _ = CloudProgress.Flush();
         }
-#if !MUSEUM_ONLINE_PILOT
+#if !ONLINE_HEIST_BUILD
         else if (!Application.isEditor)
         {
             new GameObject("Account screen").AddComponent<CloudAccountScreen>().Build(canvas);

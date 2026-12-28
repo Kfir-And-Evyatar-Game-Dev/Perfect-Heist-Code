@@ -138,7 +138,7 @@ public class PlanningUI : MonoBehaviour
     ScrollRect timelineScroll;
     Button runButton, doneButton;
     Text runLabel;
-    MuseumCoop coop;
+    HeistCoop coop;
     bool CanEditSelection => Selected != null && clock.State == RunState.Planning &&
         (coop == null || coop.CanEdit(Selected));
     readonly Dictionary<string, Button> actionButtons = new Dictionary<string, Button>();
@@ -170,9 +170,9 @@ public class PlanningUI : MonoBehaviour
         ClosePanel();
         PlanChanged();
         Ready = true;
-        if (spawner.Session?.MuseumOnline == true)
+        if (spawner.Session?.IsOnlineHeist == true)
         {
-            coop = FindAnyObjectByType<MuseumCoop>();
+            coop = FindAnyObjectByType<HeistCoop>();
             if (coop != null)
             {
                 coop.Bind(this);

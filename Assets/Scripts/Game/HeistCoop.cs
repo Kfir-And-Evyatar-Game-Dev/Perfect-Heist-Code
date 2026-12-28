@@ -6,8 +6,8 @@ using Fusion;
 using Fusion.Sockets;
 using UnityEngine;
 
-/// <summary>Shares plans and coordinates each attempt in a two-player museum room.</summary>
-public sealed class MuseumCoop : MonoBehaviour
+/// <summary>Shares plans and coordinates each attempt in a two-player heist room.</summary>
+public sealed class HeistCoop : MonoBehaviour
 {
     const int Plan = 1, StartRun = 2, Result = 3, Reject = 4, RequestPlan = 5;
     const int Channel = 0x4D555332;
@@ -20,7 +20,7 @@ public sealed class MuseumCoop : MonoBehaviour
         public bool ready, success, alarm;
         public float time;
         public string reason;
-        public MuseumCrewPlan[] crew;
+        public OnlineCrewPlan[] crew;
     }
 
     NetworkRunner runner;
@@ -29,7 +29,8 @@ public sealed class MuseumCoop : MonoBehaviour
     PlanningUI ui;
     Packet pendingPlan, nextRoundPlan, scheduled, outcome;
     bool host, localReady, remoteReady, running, failedConnection;
-    int round, sendSequence, remoteSequence;
+    int round, sendSequence, remoteSequence, hostCrew;
+    CharacterRole[] crewRoles;
 
     public bool Connected => runner != null && runner.IsRunning && runner.ActivePlayers.Contains(partner);
     public bool Owns(Character character) => character != null && Owns(character.Role, host);
@@ -38,12 +39,14 @@ public sealed class MuseumCoop : MonoBehaviour
     public string ButtonText => !Connected ? "OFFLINE" : localReady ? "WAITING" : "READY";
     public string Status => !Connected ? "Partner disconnected. Return home to start another room."
         : scheduled != null ? "Both ready. Starting the heist..."
-        : $"{(host ? "You: Hacker" : "You: Burglar + Technician")}  |  " +
+        : $"You: {string.Join(" + ", crewRoles.Where(role => Owns(role, host)))}  |  " +
           $"You {(localReady ? "ready" : "planning")}  |  Partner {(remoteReady ? "ready" : "planning")}";
 
-    public void Configure(NetworkRunner connection)
+    public void Configure(NetworkRunner connection, int assignedHostCrew, CharacterRole[] selectedCrew)
     {
         runner = connection;
+        hostCrew = assignedHostCrew;
+        crewRoles = selectedCrew;
         host = runner.IsSharedModeMasterClient;
         partner = runner.ActivePlayers.Single(player => player != runner.LocalPlayer);
         callbacks = new NetworkDelegates();
@@ -65,12 +68,15 @@ public sealed class MuseumCoop : MonoBehaviour
         ui.SetStatus(Status);
     }
 
-    static bool Owns(CharacterRole role, bool isHost) =>
-        isHost ? role == CharacterRole.Hacker : role == CharacterRole.Burglar || role == CharacterRole.Technician;
+    bool Owns(CharacterRole role, bool isHost)
+    {
+        int bit = OnlineCrewSelection.RoleBit(role);
+        return bit != 0 && ((hostCrew & bit) != 0) == isHost;
+    }
 
-    MuseumCrewPlan[] Capture(bool all = false) => ui.Spawner.Characters
+    OnlineCrewPlan[] Capture(bool all = false) => ui.Spawner.Characters
         .Where(character => all || Owns(character.Role, host))
-        .Select(character => MuseumCrewPlan.Capture(character, ui.Spawner.World)).ToArray();
+        .Select(character => OnlineCrewPlan.Capture(character, ui.Spawner.World)).ToArray();
 
     public void PublishPlan()
     {
@@ -143,16 +149,16 @@ public sealed class MuseumCoop : MonoBehaviour
     {
         if (!Apply(packet.crew, !host)) return;
         remoteReady = packet.ready;
-        Debug.Log($"Museum co-op received {packet.crew.Sum(plan => plan.actions.Length)} partner actions (ready: {remoteReady}).");
+        Debug.Log($"Heist co-op received {packet.crew.Sum(plan => plan.actions.Length)} partner actions (ready: {remoteReady}).");
         ui.SetStatus(Status);
         TrySchedule();
     }
 
-    bool Apply(MuseumCrewPlan[] crew, bool? owner)
+    bool Apply(OnlineCrewPlan[] crew, bool? owner)
     {
         if (ui == null || crew == null) return false;
         var replacements = new Dictionary<Character, List<Command>>();
-        foreach (MuseumCrewPlan plan in crew)
+        foreach (OnlineCrewPlan plan in crew)
         {
             if (plan == null) return false;
             var role = (CharacterRole)plan.role;
@@ -226,7 +232,7 @@ public sealed class MuseumCoop : MonoBehaviour
             Packet result = outcome;
             ui.Clock.CompleteOnlineRun(result.time, result.alarm);
             FinishRound();
-            Debug.Log("Museum co-op result: " + result.reason);
+            Debug.Log("Heist co-op result: " + result.reason);
             ui.ShowOnlineResult(result.success, result.reason);
         }
     }
@@ -240,7 +246,7 @@ public sealed class MuseumCoop : MonoBehaviour
             time = ui.Clock.RunTime, alarm = ui.Clock.AlarmRaised
         });
         FinishRound();
-        Debug.Log("Museum co-op result: " + reason);
+        Debug.Log("Heist co-op result: " + reason);
         ui.ShowOnlineResult(success, reason);
     }
 

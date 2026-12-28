@@ -6,10 +6,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-/// <summary>Connects two players to the museum pilot through a private Fusion room.</summary>
-public sealed class MuseumOnlineRoom : MonoBehaviour
+/// <summary>Connects two players to a heist through a private Fusion room.</summary>
+public sealed class OnlineHeistRoom : MonoBehaviour
 {
-    const string MuseumScene = "Museum";
+    LevelInfo level;
+    OnlineCrewSelection crewSelection;
+    readonly System.Collections.Generic.List<Button> heistButtons = new();
     const int PlayerLimit = 2;
     const int CodeLength = 8;
 
@@ -20,18 +22,28 @@ public sealed class MuseumOnlineRoom : MonoBehaviour
     Text status;
     Button createButton, joinButton, closeButton;
     string roomCode;
-    bool connected, enteringMuseum, closing;
+    bool connected, selectingCrew, closing;
 
     public void Open(Transform canvas, HeistSession heistSession)
     {
         session = heistSession;
-        var background = UIKit.NewImage("Museum Online", canvas, UIKit.Background);
+        var background = UIKit.NewImage("Online co-op", canvas, UIKit.Background);
         UIKit.Stretch(background.rectTransform);
         panel = background.gameObject;
         Transform parent = background.transform;
 
-        Text title = UIKit.NewText(parent, "Museum Online", 68, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
-        Place(title.rectTransform, 220, 760, 100);
+        Text title = UIKit.NewText(parent, "Online co-op", 68, TextAnchor.MiddleCenter, UIKit.Gold, FontStyle.Bold);
+        Place(title.rectTransform, 310, 760, 100);
+
+        LevelInfo[] levels = LevelInfo.All.Where(candidate => !candidate.isTutorial).ToArray();
+        for (int i = 0; i < levels.Length; i++)
+        {
+            LevelInfo candidate = levels[i];
+            Button button = UIKit.NewButton(parent, candidate.title, () => SelectLevel(candidate), UIKit.ButtonColor, 28);
+            Place((RectTransform)button.transform, 195, 260, 65, (i - (levels.Length - 1) / 2f) * 285);
+            heistButtons.Add(button);
+        }
+        SelectLevel(levels[0]);
 
         Image fieldBackground = UIKit.NewImage("Room code", parent, UIKit.Card);
         Place(fieldBackground.rectTransform, 95, 500, 76);
@@ -51,17 +63,29 @@ public sealed class MuseumOnlineRoom : MonoBehaviour
         Place((RectTransform)joinButton.transform, -12, 240, 70, 130);
         Place((RectTransform)closeButton.transform, -200, 180, 62);
 
-        status = UIKit.NewText(parent, "Create a room or enter the other player's code.",
+        status = UIKit.NewText(parent, "Choose a heist to create a room, or enter a code to join.",
             29, TextAnchor.MiddleCenter, UIKit.Muted);
         Place(status.rectTransform, -105, 900, 85);
         DontDestroyOnLoad(gameObject);
         SceneManager.activeSceneChanged += OnSceneChanged;
     }
 
+    void SelectLevel(LevelInfo chosen)
+    {
+        level = chosen;
+        int i = 0;
+        foreach (LevelInfo candidate in LevelInfo.All.Where(candidate => !candidate.isTutorial))
+        {
+            Button button = heistButtons[i++];
+            button.image.color = candidate == level ? UIKit.Green : UIKit.ButtonColor;
+        }
+    }
+
     async void Connect(bool create)
     {
         if (runner != null || closing) return;
 
+        if (!create) level = null;
         roomCode = create
             ? Guid.NewGuid().ToString("N").Substring(0, CodeLength).ToUpperInvariant()
             : codeField.text.Trim().ToUpperInvariant();
@@ -81,9 +105,10 @@ public sealed class MuseumOnlineRoom : MonoBehaviour
         var appSettings = settings.AppSettings.GetCopy();
         if (string.IsNullOrWhiteSpace(appSettings.FixedRegion)) appSettings.FixedRegion = "eu";
 
+        if (create && level == null) SelectLevel(LevelInfo.All.First(candidate => !candidate.isTutorial));
         SetControls(false);
         status.text = "Connecting to Photon...";
-        var runnerObject = new GameObject("Museum Fusion Runner");
+        var runnerObject = new GameObject("Heist Fusion Runner");
         DontDestroyOnLoad(runnerObject);
         runner = runnerObject.AddComponent<NetworkRunner>();
         try
@@ -91,7 +116,7 @@ public sealed class MuseumOnlineRoom : MonoBehaviour
             var args = new StartGameArgs
             {
                 GameMode = GameMode.Shared,
-                SessionName = "museum-v2-" + roomCode,
+                SessionName = "heist-v4-" + roomCode,
                 PlayerCount = PlayerLimit,
                 IsVisible = false,
                 CustomPhotonAppSettings = appSettings,
@@ -137,24 +162,42 @@ public sealed class MuseumOnlineRoom : MonoBehaviour
 
     void Update()
     {
-        if (closing || !connected || enteringMuseum || runner == null || !runner.IsRunning ||
+        if (closing || !connected || selectingCrew || runner == null || !runner.IsRunning ||
             !runner.SessionInfo.IsValid || runner.ActivePlayers.Count() != PlayerLimit) return;
 
-        enteringMuseum = true;
-        if (runner.IsSharedModeMasterClient) runner.SessionInfo.IsOpen = false;
-        if (SceneManager.GetActiveScene().name == MuseumScene) return;
-        var museum = LevelInfo.All.First(level => level.sceneName == MuseumScene);
-        gameObject.AddComponent<MuseumCoop>().Configure(runner);
-        session.ChooseLevel(museum);
-        session.MuseumOnline = true;
-        session.SetCrew(new[] { CharacterRole.Hacker, CharacterRole.Burglar, CharacterRole.Technician });
+        selectingCrew = true;
+        bool host = runner.IsSharedModeMasterClient;
+        if (host) runner.SessionInfo.IsOpen = false;
+        if (panel == null) return;
+        crewSelection = gameObject.AddComponent<OnlineCrewSelection>();
+        crewSelection.Configure(runner, host ? level : null, ShowCrewSelection, EnterHeist);
+        if (host) ShowCrewSelection(level);
+        else status.text = "Waiting for the host's heist...";
+    }
+
+    void ShowCrewSelection(LevelInfo chosen)
+    {
+        if (panel == null) return;
+        foreach (Transform child in panel.transform) Destroy(child.gameObject);
+        gameObject.AddComponent<TeamSelectScreen>().OpenOnline(panel.transform, chosen, crewSelection, Close);
+    }
+
+    void EnterHeist(LevelInfo chosen, int hostCrew, int guestCrew)
+    {
+        level = chosen;
+        var roles = CharacterCatalog.All.Where(info => ((hostCrew | guestCrew) & OnlineCrewSelection.RoleBit(info.role)) != 0)
+            .Select(info => info.role).ToArray();
+        gameObject.AddComponent<HeistCoop>().Configure(runner, hostCrew, roles);
+        session.ChooseLevel(level);
+        session.IsOnlineHeist = true;
+        session.SetCrew(roles);
         Destroy(panel);
-        SceneFlow.ShowLevel(museum);
+        SceneFlow.ShowLevel(level);
     }
 
     void OnSceneChanged(Scene previous, Scene next)
     {
-        if (next.name != MuseumScene) Close();
+        if (level == null || next.name != level.sceneName) Close();
     }
 
     async void Close()
@@ -186,6 +229,7 @@ public sealed class MuseumOnlineRoom : MonoBehaviour
     void SetControls(bool available)
     {
         codeField.interactable = createButton.interactable = joinButton.interactable = closeButton.interactable = available;
+        foreach (Button button in heistButtons) button.interactable = available;
     }
 
     void OnDestroy() => SceneManager.activeSceneChanged -= OnSceneChanged;

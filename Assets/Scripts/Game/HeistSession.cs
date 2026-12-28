@@ -20,7 +20,7 @@ public class HeistSession : ScriptableObject
 
     public LevelInfo CurrentLevel => currentLevel ?? LevelInfo.Tutorial;
     public IReadOnlyList<CharacterRole> Team => team;
-    public bool MuseumOnline { get; set; }
+    public bool IsOnlineHeist { get; set; }
     public int Attempts { get; private set; }
     public float LastRunTime { get; set; }
 
@@ -39,7 +39,7 @@ public class HeistSession : ScriptableObject
     /// </summary>
     public void Clear()
     {
-        MuseumOnline = false;
+        IsOnlineHeist = false;
         currentLevel = LevelInfo.Tutorial;
         team.Clear();
         Attempts = 0;
@@ -52,7 +52,7 @@ public class HeistSession : ScriptableObject
     /// <summary>A new heist was picked: its crew and attempts start from zero.</summary>
     public void ChooseLevel(LevelInfo level)
     {
-        MuseumOnline = false;
+        IsOnlineHeist = false;
         currentLevel = level;
         team.Clear();
         Attempts = 0;

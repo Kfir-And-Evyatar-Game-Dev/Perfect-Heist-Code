@@ -4,22 +4,22 @@ using System.Linq;
 using UnityEngine;
 
 [Serializable]
-public sealed class MuseumCrewPlan
+public sealed class OnlineCrewPlan
 {
     public int role;
-    public MuseumAction[] actions;
+    public OnlinePlanAction[] actions;
 
-    public static MuseumCrewPlan Capture(Character character, HeistWorld world) => new MuseumCrewPlan
+    public static OnlineCrewPlan Capture(Character character, HeistWorld world) => new OnlineCrewPlan
     {
         role = (int)character.Role,
-        actions = character.Plan.Select(command => MuseumAction.Capture(command, world)).ToArray()
+        actions = character.Plan.Select(command => OnlinePlanAction.Capture(command, world)).ToArray()
     };
 
     public bool TryDecode(HeistWorld world, out List<Command> plan)
     {
         plan = new List<Command>();
         if (actions == null || actions.Length > 96) return false;
-        foreach (MuseumAction action in actions)
+        foreach (OnlinePlanAction action in actions)
         {
             Command command = action?.Decode(world);
             if (command == null) return false;
@@ -30,7 +30,7 @@ public sealed class MuseumCrewPlan
 }
 
 [Serializable]
-public sealed class MuseumAction
+public sealed class OnlinePlanAction
 {
     public int kind, x, y;
     public float seconds;
@@ -38,23 +38,23 @@ public sealed class MuseumAction
 
     enum Kind { Move, Wait, Camera, Pickup, Safe, Door, Terminal, Laser, Distract, Panel }
 
-    public static MuseumAction Capture(Command command, HeistWorld world) => command switch
+    public static OnlinePlanAction Capture(Command command, HeistWorld world) => command switch
     {
         MoveCommand move => At(Kind.Move, move.Target),
-        WaitCommand wait => new MuseumAction { kind = (int)Kind.Wait, seconds = wait.Seconds },
+        WaitCommand wait => new OnlinePlanAction { kind = (int)Kind.Wait, seconds = wait.Seconds },
         DisableCameraCommand camera => At(Kind.Camera, camera.Camera.Cell, camera.Seconds),
         PickupCommand => At(Kind.Pickup, default),
-        SafeCommand safe => new MuseumAction { kind = (int)Kind.Safe, code = safe.Code },
+        SafeCommand safe => new OnlinePlanAction { kind = (int)Kind.Safe, code = safe.Code },
         OpenDoorCommand door => At(Kind.Door, door.Door.Cell),
         TerminalCommand terminal => At(Kind.Terminal, terminal.Terminal),
         LaserOffCommand laser => At(Kind.Laser, laser.Laser.Cell),
-        DistractCommand distract => new MuseumAction { kind = (int)Kind.Distract, x = world.Guards.IndexOf(distract.Guard) },
+        DistractCommand distract => new OnlinePlanAction { kind = (int)Kind.Distract, x = world.Guards.IndexOf(distract.Guard) },
         PressPanelCommand panel => At(Kind.Panel, panel.Panel),
-        _ => throw new ArgumentException("Unsupported museum command " + command.GetType().Name)
+        _ => throw new ArgumentException("Unsupported heist command " + command.GetType().Name)
     };
 
-    static MuseumAction At(Kind kind, Vector2Int cell, float seconds = 0) =>
-        new MuseumAction { kind = (int)kind, x = cell.x, y = cell.y, seconds = seconds };
+    static OnlinePlanAction At(Kind kind, Vector2Int cell, float seconds = 0) =>
+        new OnlinePlanAction { kind = (int)kind, x = cell.x, y = cell.y, seconds = seconds };
 
     public Command Decode(HeistWorld world)
     {
